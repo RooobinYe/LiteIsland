@@ -74,6 +74,8 @@
 ### Law 2 — Provider-Owned Private State Machines → Immutable Projections
 Each agent owns its complete internal state machine inside its own `actor`. Quirks (silent thinking, background compaction, guardian filtering, background task Stop retention) never leak into `SessionHub`. Each provider emits session state only as immutable `[SessionCard]` snapshots over `AsyncStream`; schema drift travels on a separate diagnostic stream (Law 6).
 
+A card is `.waiting` only if the agent says explicitly that it waits for the user. Providers never infer it from settings, transcripts, or timing. While a signal may mean something else, the card stays `.thinking`.
+
 What does not depend on the agent exists once, next to the providers:
 * `SessionTracking` publishes cards, runs the silence timers, watches processes, and reads transcripts. The meaning of an event stays with the agent's own `AgentSession`.
 * `HookPayload`, `CardText`, and `TranscriptTail` decode payloads, shorten text, and read the end of a transcript.
@@ -104,7 +106,7 @@ Every `context` field is optional. `HookContext.defaultFocusTarget` derives the 
 `capturedAt` is milliseconds since 1970, stamped by the sender. The server drains connections in accept order, so consecutive hooks stay ordered even though each one is a separate process.
 
 ### Law 4 — Single Ownership Model (No Polling vs. Hook Races)
-Every provider has exactly one lifecycle authority (hooks or extension). Transcript/JSONL readers are strictly **read-only tail-window extractors** (reading only the last N KB of a file to populate `SessionExchange`) and may never create or resurrect sessions on their own. One setting is read from there as well, because no hook carries it: whether Codex lets a model decide on approvals, in which case `PermissionRequest` does not wait for the user.
+Every provider has exactly one lifecycle authority (hooks or extension). Transcript/JSONL readers are strictly **read-only tail-window extractors** (reading only the last N KB of a file to populate `SessionExchange`) and may never create or resurrect sessions on their own.
 
 ### Law 5 — Kernel-Grade Liveness (Zero Zombie Cards)
 * For CLI sessions with a known host PID, attach a `DispatchSource.makeProcessSource(identifier: pid, eventMask: .exit)` (`kqueue`, zero polling overhead) so dead terminals/processes immediately settle or evict their cards.

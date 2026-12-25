@@ -45,9 +45,6 @@ struct CodexSessionTests {
     }
 
     @Test("recorded turns", arguments: [
-        ("permission-allowed", [.thinking, .waiting, .thinking, .done, nil]),
-        ("permission-denied", [.thinking, .waiting, .thinking, .done, nil]),
-        ("permission-cancelled", [.thinking, .waiting, .done, nil]),
         // The review runs under the ID of the session, but in a thread of its own.
         ("question-then-review", [.thinking, .waiting, .thinking, .done, nil]),
         // The first failure is followed by another attempt, and the process ends right after the second.
@@ -58,13 +55,11 @@ struct CodexSessionTests {
         ("desktop-goal", [.thinking, .done, .thinking, .done]),
         // The subagent works on after the first turn. The process ends right after the second.
         ("subagent", [.thinking, .done, .thinking, nil]),
-        ("subagent-permission", [.thinking, .waiting, .done, nil]),
         ("desktop-resumed", [.thinking, nil, .thinking, .done]),
         // A turn each: done, failed, cancelled approval, approved, interrupted, steered. The next prompt
-        // came before the failure counted.
+        // came before the failure counted. Codex does not tell that the user was asked to approve.
         ("terminal-turns", [
-            .thinking, .done, .thinking, .waiting, .done, .thinking, .waiting, .thinking, .done,
-            .thinking, .done, .thinking, .done, nil,
+            .thinking, .done, .thinking, .done, .thinking, .done, .thinking, .done, .thinking, .done, nil,
         ]),
     ] as [(String, [SessionPhase?])])
     func recorded(fixture: String, expected: [SessionPhase?]) throws {
@@ -120,21 +115,6 @@ struct CodexSessionTests {
         #expect(try #require(CodexSession(startingWith: events[first + 2])).card.exchange.prompt == "MOCK SAY after")
     }
 
-    @Test("a subagent of an unknown conversation brings a card while it waits for the user")
-    func joinedDuringSubagentQuestion() throws {
-        let events = try events(of: "subagent-permission")
-        let first = try #require(events.firstIndex { $0.hook == .permission })
-        #expect(events[first].subagentID != nil)
-        var session = try #require(CodexSession(startingWith: events[first]))
-        #expect(session.phase == .waiting)
-        // Nobody knows yet whether the main conversation is at work.
-        session.apply(try #require(events[first...].first { $0.subagentID != nil && $0.hook == .request }))
-        #expect(session.phase == .done && session.card.finishedAt == nil)
-        session.apply(try #require(events[first...].first { $0.subagentID == nil && $0.hook == .request }))
-        #expect(session.phase == .thinking)
-        #expect(try self.session(after: event(.question, ["agent_id": "a"])).phase == .waiting)
-    }
-
     // MARK: - Ends of a turn
 
     @Test("a turn counts as finished shortly after Stop, with the time of the Stop")
@@ -173,7 +153,7 @@ struct CodexSessionTests {
     }
 
     @Test("late events of a turn that another one has replaced change nothing", arguments: [
-        .prompt, .request, .response, .permission, .question, .stop, .interrupt,
+        .prompt, .request, .response, .question, .stop, .interrupt,
     ] as [CodexHook])
     func replacedTurn(hook: CodexHook) throws {
         var session = try session(
@@ -239,54 +219,30 @@ struct CodexSessionTests {
 
     // MARK: - Waiting
 
-    @Test("the approval of one subagent does not hide that another one is waiting")
-    func parallelQuestions() throws {
-        var session = try session(
-            after: event(.prompt), event(.permission, ["agent_id": "a"]), event(.permission, ["agent_id": "b"]),
-            event(.request, ["agent_id": "a"])
-        )
+    @Test("a question waits for the user until the agent goes on or the turn ends", arguments: [
+        (.request, .thinking), (.prompt, .thinking), (.stop, .thinking), (.interrupt, .done),
+    ] as [(CodexHook, SessionPhase)])
+    func question(end: CodexHook, phase: SessionPhase) throws {
+        var session = try session(after: event(.prompt), event(.question), event(.response))
         #expect(session.phase == .waiting)
-        session.apply(try #require(try event(.request, ["agent_id": "b"])))
-        #expect(session.phase == .thinking)
+        #expect(session.patience(silenceLimit: .seconds(9)) == nil)
+        session.apply(try #require(try event(end)))
+        #expect(session.phase == phase)
     }
 
-    @Test("an approval that a model decides on does not wait for the user, but a question does")
-    func automaticApproval() throws {
-        var session = try session(after: event(.prompt), event(.permission))
-        #expect(session.phase == .waiting)
-        session.enrich(with: .init(approvesAutomatically: true), at: .now)
-        #expect(session.phase == .thinking)
-        session.apply(try #require(try event(.question)))
-        #expect(session.phase == .waiting)
-        session.apply(try #require(try event(.request)))
-        session.enrich(with: .init(approvesAutomatically: false), at: .now)
-        session.apply(try #require(try event(.permission)))
-        #expect(session.phase == .waiting)
-    }
-
-    @Test("the next turn asks the user again until the transcript says otherwise")
-    func approvalOfNextTurn() throws {
-        var session = try session(after: event(.prompt, ["turn_id": "1"]))
-        session.enrich(with: .init(approvesAutomatically: true), at: .now)
-        session.apply(try #require(try event(.permission, ["turn_id": "1"])))
-        // Codex has not written anything about it for a while.
-        session.enrich(with: .init(), at: .now)
-        #expect(session.phase == .thinking)
-        session.apply(try #require(try event(.prompt, ["turn_id": "2"])))
-        session.apply(try #require(try event(.permission, ["turn_id": "2"])))
-        session.enrich(with: .init(), at: .now)
-        #expect(session.phase == .waiting)
-        session.enrich(with: .init(approvesAutomatically: true), at: .now)
-        #expect(session.phase == .thinking)
-    }
-
-    @Test("work of a leftover subagent does not revive a finished turn, nor change its model")
-    func subagentAfterStop() throws {
-        var session = try session(after: event(.prompt), event(.stop))
-        session.settle(at: .now)
-        session.apply(try #require(try event(.request, ["agent_id": "a", "model": "gpt-other"])))
-        #expect(session.phase == .done)
-        #expect(session.card.modelLabel == "gpt-mock")
+    @Test("nothing that a subagent does changes the card", arguments: CodexHook.allCases, [
+        [CodexHook.prompt], [.prompt, .question], [.prompt, .interrupt],
+    ])
+    func subagentEvents(hook: CodexHook, before: [CodexHook]) throws {
+        var session = try session(after: event(.prompt))
+        for hook in before.dropFirst() { session.apply(try #require(try event(hook))) }
+        let card = session.card
+        let fields = ["agent_id": "a", "turn_id": "other", "model": "gpt-other", "status": "failed", "transcript_path": "/other"]
+        session.apply(try #require(try event(hook, fields, at: 9)))
+        #expect(session.card == card)
+        #expect(session.transcriptPath == "/nowhere" && session.turnID == "t")
+        let first = try #require(try event(hook, fields))
+        #expect(CodexSession(startingWith: first) == nil)
     }
 
     @Test("a card keeps its place while its agent works")

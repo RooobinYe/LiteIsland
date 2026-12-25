@@ -100,7 +100,7 @@ struct CodexProviderTests {
     @Test("a turn that stays silent for too long ends, but a question stays open")
     func silence() async {
         let provider = provider(silenceLimit: .milliseconds(50))
-        await send(.permission, ["session_id": "asking"], to: provider)
+        await send(.question, ["session_id": "asking"], to: provider)
         await send(.prompt, ["session_id": "silent"], to: provider)
         let cards = await provider.firstCards { $0.contains { $0.phase == .done } }
         #expect(cards?.map(\.phase) == [.waiting, .done])
@@ -122,7 +122,7 @@ struct CodexProviderTests {
             ])
             await send(.prompt, ["session_id": id], pid: server.processIdentifier, app: "com.apple.Terminal", at: date, to: provider)
         }
-        await send(.permission, ["session_id": "a"], pid: server.processIdentifier, app: "com.apple.Terminal", at: 21, to: provider)
+        await send(.question, ["session_id": "a"], pid: server.processIdentifier, app: "com.apple.Terminal", at: 21, to: provider)
         let cards = await provider.firstCards { $0.first?.phase == .waiting }
         #expect(cards?.map(\.focusTarget) == [
             .terminal(bundleIdentifier: "com.mitchellh.ghostty", tty: "/dev/ttys001"),
@@ -250,40 +250,19 @@ struct CodexProviderTests {
         #expect(await provider.firstCards { $0.first?.phase == .done } != nil)
     }
 
-    @Test("a turn that LiteIsland joins halfway is completed from the transcript, and so is who approves")
+    @Test("a turn that LiteIsland joins halfway is completed from the transcript")
     func joinedHalfway() async throws {
         let file = URL.temporaryDirectory.appending(path: "\(UUID()).jsonl")
         defer { try? FileManager.default.removeItem(at: file) }
         try Data("""
-        {"type":"turn_context","payload":{"turn_id":"t","approvals_reviewer":"auto_review"}}
+        {"type":"turn_context","payload":{"turn_id":"t"}}
         {"type":"event_msg","payload":{"turn_id":"t","item":{"type":"UserMessage","content":[{"type":"text","text":"Fix it"}]}}}
         {"type":"event_msg","payload":{"turn_id":"t","item":{"type":"AgentMessage","content":[{"type":"Text","text":"Looking."}]}}}
         """.utf8).write(to: file)
         let provider = provider()
-        await send(.permission, ["transcript_path": file.path(percentEncoded: false)], to: provider)
+        await send(.request, ["transcript_path": file.path(percentEncoded: false)], to: provider)
         let card = await provider.firstCards { $0.first?.exchange.prompt != nil }?.first
         #expect(card?.exchange == SessionExchange(prompt: "Fix it", replySummary: "Looking."))
         #expect(card?.phase == .thinking)
-    }
-
-    @Test("a subagent's own transcript tells who approves in an unknown conversation, and nothing else", arguments: [
-        ("auto_review", SessionPhase.done), ("user", .waiting),
-    ])
-    func subagentReviewer(reviewer: String, phase: SessionPhase) async throws {
-        let file = URL.temporaryDirectory.appending(path: "\(UUID()).jsonl")
-        defer { try? FileManager.default.removeItem(at: file) }
-        try Data("""
-        {"type":"turn_context","payload":{"turn_id":"t","approvals_reviewer":"\(reviewer)"}}
-        {"type":"event_msg","payload":{"turn_id":"t","item":{"type":"UserMessage","content":[{"type":"text","text":"Task"}]}}}
-        {"type":"event_msg","payload":{"turn_id":"t","item":{"type":"AgentMessage","content":[{"type":"Text","text":"Working."}]}}}
-        """.utf8).write(to: file)
-        let provider = provider()
-        await send(.permission, ["agent_id": "a", "transcript_path": file.path(percentEncoded: false)], to: provider)
-        // Until it is read, the user is asked. A real question stays open.
-        if phase == .waiting { try await Task.sleep(for: .milliseconds(100)) }
-        let card = await provider.firstCards { $0.first?.phase == phase }?.first
-        #expect(card?.phase == phase)
-        #expect(card?.exchange == SessionExchange())
-        #expect(card?.modelLabel == nil)
     }
 }

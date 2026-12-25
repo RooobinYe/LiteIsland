@@ -5,8 +5,6 @@ enum CodexTranscript {
     struct Excerpt: Equatable {
         var prompt: String?
         var reply: String?
-        /// Whether a model decides on approvals in the current turn instead of the user.
-        var approvesAutomatically: Bool?
     }
 
     /// - Parameter turnID: The current turn. Whatever belongs to earlier turns is left out.
@@ -18,14 +16,6 @@ enum CodexTranscript {
     static func excerpt(from window: Data, turnID: String?) -> Excerpt {
         var excerpt = Excerpt()
         for entry in TranscriptTail.entries(Entry.self, in: window) {
-            if excerpt.approvesAutomatically == nil {
-                if let turnID, entry.payload.turn_id == turnID, let reviewer = entry.payload.approvals_reviewer {
-                    excerpt.approvesAutomatically = reviewer != "user"
-                } else if entry.payload.thread_settings?.approvals_reviewer == "user" {
-                    // Meant for later turns, but the running one may follow. Rather ask once too often.
-                    excerpt.approvesAutomatically = false
-                }
-            }
             if let turnID, let item = entry.payload.item, entry.payload.turn_id == turnID {
                 switch item.type {
                 case "AgentMessage": excerpt.reply = excerpt.reply ?? item.text.flatMap(CodexText.reply)
@@ -43,12 +33,8 @@ enum CodexTranscript {
     private struct Entry: Decodable {
         struct Payload: Decodable {
             var turn_id: String?
-            var approvals_reviewer: String?
-            var thread_settings: Settings?
             var item: Item?
         }
-
-        struct Settings: Decodable { var approvals_reviewer: String? }
 
         var type: String
         var payload: Payload

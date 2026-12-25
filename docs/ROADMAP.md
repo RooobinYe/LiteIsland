@@ -131,8 +131,8 @@ The **Known inputs** below were learned from `CodeIsland` and from inspecting li
   - `Interrupt` and `SessionEnd` hook timeouts are capped at 3 s.
   - Opening or resuming a conversation fires nothing before the first prompt, and a resumed one keeps its `session_id`.
   - A failed turn has no `Stop`, only a `PostModelRequest` with `status: "failed"` for each attempt. The card shows the error once Codex has not tried again for 10 s.
-  - Neither approving nor declining fires an event. The next `PreModelRequest` ends `.waiting`, after the approved tool has finished.
-  - `PermissionRequest` also fires when a model decides instead of the user. Only the transcript names the reviewer: `turn_context` for its own turn, whereas `thread_settings_applied` is meant for later ones. Until that is read, the card shows `.waiting`. A subagent has a transcript of its own, which names the reviewer that it inherited.
+  - No hook says that the user is asked for an approval. `PermissionRequest` fires before Codex decides whether the user or a model is asked, and does not tell which. LiteIsland does not guess: it leaves the hook out, and the card stays `.thinking`.
+  - Only a question through `request_user_input` shows `.waiting`. Nothing fires for the answer, so the next `PreModelRequest` ends it. Subagents cannot use that tool, so none of their events changes a card.
   - `guardian` threads run no hooks. `/review` does, in a thread of its own that never reports its end, so it shows no activity.
   - The CLI runs the sessions of all terminals in one background server, whose hooks do not name the terminal. The provider takes the one that received a keystroke around the time of the prompt, and prefers the known one if there are several. The server completes a turn even if its terminal is closed.
   - Only the default `~/.codex` is supported, not another `CODEX_HOME`.

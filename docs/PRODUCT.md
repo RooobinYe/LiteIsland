@@ -40,6 +40,7 @@ Every provider must enforce these exact invariants:
 * **Codex (`CodexProvider`)**
   * Hooks strictly own session creation and lifecycle for both CLI and Desktop; never run background discovery polling that competes with hooks.
   * Enforce one card per Codex Desktop conversation.
+  * Show `.waiting` for a question, but not for an approval, because Codex does not tell whether the user or a model decides on it.
   * Filter out internal auto-review (`guardian`) threads so they never appear as user sessions.
   * Do not write deprecated `features.hooks` keys into `config.toml`.
   * Route clicks to the exact Ghostty/terminal tab (CLI) or Codex Desktop thread/window.
