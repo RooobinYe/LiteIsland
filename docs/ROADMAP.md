@@ -154,7 +154,15 @@ The **Known inputs** below were learned from `CodeIsland` and from inspecting li
 - Fixture tests covering every edge case above plus schema drift.
 
 ### M5.4 — `PiProvider`
-- Known inputs: the extension runs inside the Pi process and bypasses the bridge, so it fills in `context` itself: `process.pid`, `process.cwd()`, terminal variables from `process.env`, and the TTY looked up once at startup.
+- Confirmed inputs (Pi 1.11.0; fixtures recorded from it with a local mock model):
+  - The extension runs inside the Pi process and bypasses the bridge, so it fills in `context` itself: `process.pid`, `process.cwd()`, terminal variables from `process.env`, and the TTY looked up once with the first event.
+  - `agent_end` also fires before every automatic retry and before compaction. Only `agent_settled` means that Pi will not go on by itself.
+  - Escape during the countdown to a retry is reported as `aborted: false`. The extension recognizes it by the failed attempt that Pi has already set aside for the retry.
+  - Permission requests and questions come from other extensions, whose dialogs fire `ui_prompt_start` and `ui_prompt_end`. Pi itself never asks. While the agent waits for the answer, it reports nothing else, not even with parallel tools or queued messages. Only an extension that does not wait for its own dialog lets it go on.
+  - `/new`, `/resume`, `/fork`, and `/clone` end the session with `session_shutdown` and load the extension anew for the next one. `/reload` does the same, but keeps the session. It is also how open sessions pick up the extension.
+  - Subagents run as further processes or as sessions within the same process. The extension marks its process through an environment variable, and stays silent in whatever inherits the mark, unless it has a terminal interface of its own.
+  - A main session that waits for background subagents counts as settled. Its card rests until their result starts the next turn.
+- The extension is a string in the source, so it needs no resource bundle. Its tests run it in Node, and are skipped without it. `LITEISLAND_SOCKET` makes it use another socket.
 - Self-contained extension installer writing `~/.pi/agent/extensions/pi-liteisland/index.ts` (and clean uninstaller removing the folder).
 - Direct structured lifecycle events + model ID over `ipc.sock`.
 - Fixture tests covering turn lifecycle, model updates, terminal jump routing, and schema drift.
