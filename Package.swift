@@ -43,9 +43,10 @@ let package = Package(
         ),
         .executableTarget(
             name: "LiteIsland",
+            // LiteIslandBridge is listed so that building the app also builds the helper it installs.
             dependencies: [
-                "LiteIslandCore", "LiteIslandTransport", "LiteIslandProviders", "LiteIslandFocus", "LiteIslandChrome",
-                "LiteIslandUI",
+                "LiteIslandBridge", "LiteIslandCore", "LiteIslandTransport", "LiteIslandProviders", "LiteIslandFocus",
+                "LiteIslandChrome", "LiteIslandUI",
             ],
             path: "Sources/LiteIsland"
         ),

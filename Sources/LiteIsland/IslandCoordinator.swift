@@ -73,7 +73,7 @@ final class IslandCoordinator {
         }
         self.notch = notch
 
-        Task { [viewModel, hub] in await viewModel.follow(hub) }
+        Task { [viewModel, hub] in await viewModel.follow(hub.stream().droppingRested()) }
         Task { [viewModel] in
             for await hasSessions in Observations({ !viewModel.cards.isEmpty }) {
                 notch.isPresented = hasSessions

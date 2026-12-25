@@ -27,7 +27,7 @@ struct IslandViewModelTests {
     func followsHub() async {
         let hub = SessionHub()
         let viewModel = IslandViewModel()
-        let following = Task { await viewModel.follow(hub) }
+        let following = Task { await viewModel.follow(hub.stream()) }
         defer { following.cancel() }
 
         let cards = PreviewFixtures.thinking

@@ -53,9 +53,10 @@
                                                          ▼
                                          ┌────────────────────────────────┐
                                          │      SessionHub (actor)        │
-                                         │   merge, sort & expire only    │
+                                         │   ~100 LOC merge & sort only   │
                                          │   ZERO agent-specific logic    │
                                          └────────────────┬───────────────┘
+                                                          │ droppingRested(): hides sessions after 30 min of rest
                                                           ▼
                                          ┌────────────────────────────────┐
                                          │   IslandViewModel (@Observable)│
