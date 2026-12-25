@@ -31,10 +31,11 @@ LiteIsland follows **macOS 26+ Human Interface Guidelines (HIG)** with zero cust
 
 ### Collapsed State (Idle & Active)
 * **No sessions:** Completely hidden.
-* **Only resting sessions:** Nothing beside the notch (a 4 pt lip on displays without one); a push still opens the list.
-* **Active sessions:** Only the active and total session counts, as `2 / 4`, to the left of the notch: active in white, the rest muted. No activity dot or animation, since the count already appears only while a session is active.
+* **Only resting sessions:** Just their number, muted, so that it is clear that a push opens the list.
+* **Active sessions:** Only the active and total session counts, as `2 / 4`, to the left of the notch: active in white, the rest muted. No activity dot or animation, since the white number already appears only while a session is active.
 
 ### Expanded State (Inset Session List)
+* **Resting sessions** leave the list after 30 minutes and return with their next activity.
 * **Flat Inset List:** No nested card-inside-card boxes, no dashed dividers, no heavy borders.
 * **One Exchange Per Card:**
   * Header line: Agent icon/badge + project/workspace name + model label (muted) + phase chip (solid high-contrast chip when active; borderless muted chip when resting).
@@ -73,7 +74,7 @@ Inspired by OpenAI **Skydive** on macOS, LiteIsland replaces a traditional multi
      * **Codex** (CLI & Desktop)
      * **Antigravity**
      * **Pi**
-   * Each row shows its live status, a one-click **Connect / Disconnect** control, and the exact config/plugin path LiteIsland touches.
+   * Each row shows its live status, a one-click **Connect / Disconnect** control, and the exact config/plugin path LiteIsland touches. Right after connecting, a short notice takes the place of the path if the agent needs something from the user, such as reloading open sessions.
    * Footer includes a **Send Test Card** button that puts a card into the real notch immediately, letting the user push the top edge and verify the feel before clicking **Done**. Clicking the card returns to setup.
 
 ---
@@ -84,4 +85,5 @@ After onboarding, LiteIsland lives quietly as a monochrome template menu bar ico
 * **Setup & Status…** (reopens the Setup panel at the permissions)
 * **Launch at Login** (toggle via `SMAppService.mainApp`; opens Login Items in System Settings if the user has turned it off there)
 * **Capture 30s of Live Events** (writes a redacted file and reveals it in Finder)
+* **Schema Drift (n)** (only if there is any; lists the agent, event, and unexpected field)
 * **Quit LiteIsland**

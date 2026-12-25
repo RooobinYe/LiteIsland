@@ -29,6 +29,13 @@ private struct MenuContent: View {
             Task { await coordinator.captureEvents() }
         }
         .disabled(!coordinator.canCapture)
+        if !coordinator.drift.isEmpty {
+            Menu("Schema Drift (\(coordinator.drift.count))") {
+                ForEach(coordinator.drift) { event in
+                    Text("\(event.agent.displayName) \(event.eventName): \(event.detail)")
+                }
+            }
+        }
         Divider()
         Button("Quit LiteIsland") { NSApplication.shared.terminate(nil) }
     }

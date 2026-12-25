@@ -56,6 +56,7 @@
                                          │   ~100 LOC merge & sort only   │
                                          │   ZERO agent-specific logic    │
                                          └────────────────┬───────────────┘
+                                                          │ droppingRested(): hides sessions after 30 min of rest
                                                           ▼
                                          ┌────────────────────────────────┐
                                          │   IslandViewModel (@Observable)│
@@ -137,7 +138,7 @@ LiteIsland/
 │   ├── LiteIslandCore/         # Pure value models, HookContext, Provider protocol, SessionHub (~400 LOC)
 │   ├── LiteIslandTransport/    # Unix socket server, NDJSON framing, recorder/replayer (~400 LOC)
 │   ├── LiteIslandFocus/        # FocusRouter: NSWorkspace, AXUIElement, osascript (~250 LOC)
-│   ├── LiteIslandProviders/    # Autonomous providers (each self-contained: FSM + Installer + Tailer)
+│   ├── LiteIslandProviders/    # Autonomous providers (each self-contained: FSM + Installer + Tailer), AgentInstaller protocol, kqueue watcher
 │   │   ├── Claude/
 │   │   ├── Codex/
 │   │   ├── Antigravity/

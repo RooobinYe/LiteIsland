@@ -13,6 +13,7 @@ final class SetupController: NSObject, NSWindowDelegate {
         .automation: "Automation",
         .systemControl: SystemControlPermission.name,
     ])
+    private let connections: AgentConnections
     private let sendTestCard: () -> Void
     private let onClose: () -> Void
     private lazy var window = makeWindow()
@@ -29,7 +30,8 @@ final class SetupController: NSObject, NSWindowDelegate {
     private var isChecking = false
     private var hasSeenSettings = false
 
-    init(sendTestCard: @escaping () -> Void, onClose: @escaping () -> Void) {
+    init(connections: AgentConnections, sendTestCard: @escaping () -> Void, onClose: @escaping () -> Void) {
+        self.connections = connections
         self.sendTestCard = sendTestCard
         self.onClose = onClose
     }
@@ -39,6 +41,7 @@ final class SetupController: NSObject, NSWindowDelegate {
     func show() {
         if !window.isVisible {
             model.step = Self.isCompleted ? .permissions : .welcome
+            model.agents = connections.states
             window.center()
             watcher = Task { [weak self] in
                 while !Task.isCancelled, let self {
@@ -73,8 +76,9 @@ final class SetupController: NSObject, NSWindowDelegate {
 
         let content = NSHostingView(rootView: SetupView(model: model, actions: SetupActions(
             allow: { [weak self] in self?.allow($0) },
-            // Connecting arrives together with the first provider.
-            setConnected: { _, _ in },
+            setConnected: { [model, connections] agent, isConnected in
+                model.agents[agent] = connections.set(agent, connected: isConnected)
+            },
             sendTestCard: sendTestCard,
             finish: { [weak self] in self?.window.close() }
         )).ignoresSafeArea())

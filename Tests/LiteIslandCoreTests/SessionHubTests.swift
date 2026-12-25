@@ -7,8 +7,8 @@ struct SessionHubTests {
     @Test("merges multiple providers and ranks active sessions before resting ones")
     func mergesAndSortsSnapshots() async {
         let hub = SessionHub()
-        let older = Date(timeIntervalSince1970: 1_000)
-        let newer = Date(timeIntervalSince1970: 2_000)
+        let newer = Date()
+        let older = newer.addingTimeInterval(-1_000)
 
         let restingClaude = SessionCard(
             id: "claude-1",

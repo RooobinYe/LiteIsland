@@ -29,7 +29,9 @@ Every provider must enforce these exact invariants:
 * **Claude (`ClaudeProvider`)**
   * Install hooks as an isolated plugin bundle rather than editing `~/.claude/settings.json` directly.
   * Treat both CLI and Claude Desktop Code tab uniformly via the hook stream.
-  * Ignore reopened historical sessions that emit startup hooks without new user/turn activity.
+  * Ignore reopened historical sessions that emit startup hooks without new user/turn activity. A card appears with the first prompt, because Claude Desktop also starts sessions ahead of time.
+  * Never show text that Claude Code or Claude Desktop added as the user's prompt, such as the report of a finished background task.
+  * Keep the session `.thinking` on `Stop` while a background subagent or workflow is still running, but not for a background shell, which may be a server that never ends.
   * Preserve `.thinking` across silent reasoning turns so they never prematurely flip to `.done`.
   * Do not flip an idle session to `.thinking` during background context compaction.
   * Preserve the active model label across new and restarted sessions.
@@ -71,7 +73,7 @@ To prevent LiteIsland from ever regressing into a bloated multi-ten-thousand-lin
 
 ## 4. Core User Experience
 
-1. **Idle / Collapsed Notch**: Invisible or whisper-quiet monochrome count/indicator when sessions are active; stays out of the way of menu bar icons.
+1. **Idle / Collapsed Notch**: A whisper-quiet monochrome count while there are sessions, muted while all of them rest, and nothing at all without any. A session that has rested for 30 minutes is removed; stays out of the way of menu bar icons.
 2. **Zen-Style Expansion**: Push cursor firmly into the top screen edge above the notch to expand smoothly; moving away closes straight back into the notch.
 3. **One-Click Jump**: Clicking a card takes key focus before routing so **a single click** always jumps directly to the target window/tab. Links inside Markdown replies render as plain text so clicking anywhere on a card triggers the jump rather than opening a browser.
 4. **First-Run Setup (Skydive-Inspired)**: Minimal 3-step Liquid Glass walkthrough (Welcome → Automation and System & App Protection Override, guided through System Settings with live auto-advance → 4-Agent one-click connect + "Send Test Card" verification). Accessible anytime later from the menu bar as the Setup & Status panel.

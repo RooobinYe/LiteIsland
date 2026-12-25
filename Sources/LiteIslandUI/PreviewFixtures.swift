@@ -104,6 +104,12 @@ enum PreviewFixtures {
             "2-permissions-granted": model(.permissions, [.automation: .granted, .systemControl: .granted]),
             "3-agents": model(.agents),
             "3-agents-unavailable": SetupModel(step: .agents, names: names),
+            "3-agents-changed": SetupModel(step: .agents, names: names, agents: Dictionary(
+                uniqueKeysWithValues: zip(AgentKind.allCases, [
+                    .connected(path: path, notice: "Run /reload-plugins in open sessions"),
+                    .failed(path: path, isConnected: false),
+                ])
+            )),
         ]
     }
 

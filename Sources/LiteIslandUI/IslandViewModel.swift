@@ -16,9 +16,9 @@ public final class IslandViewModel {
 
     public var activeCount: Int { cards.count(where: \.phase.isActive) }
 
-    /// Follows the hub until the calling task is cancelled.
-    public func follow(_ hub: SessionHub) async {
-        for await cards in await hub.stream() {
+    /// Shows the latest snapshot until the calling task is cancelled.
+    public func follow(_ snapshots: AsyncStream<[SessionCard]>) async {
+        for await cards in snapshots {
             sessions = cards
         }
     }

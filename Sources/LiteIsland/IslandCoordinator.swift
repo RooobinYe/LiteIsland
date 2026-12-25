@@ -2,6 +2,7 @@ import AppKit
 import LiteIslandChrome
 import LiteIslandCore
 import LiteIslandFocus
+import LiteIslandProviders
 import LiteIslandTransport
 import LiteIslandUI
 import Observation
@@ -18,7 +19,11 @@ final class IslandCoordinator {
     private var notch: NotchPanelController<CollapsedNotchView, ExpandedSessionListView>?
     private var transport: HookTransport?
     private(set) var isCapturing = false
+    /// Signs that an agent has changed its hooks since LiteIsland was built.
+    private(set) var drift: [SchemaDriftEvent] = []
+    private let connections = AgentConnections()
     @ObservationIgnored private lazy var setup = SetupController(
+        connections: connections,
         sendTestCard: { [viewModel] in viewModel.testCard = .test },
         onClose: { [viewModel] in viewModel.testCard = nil }
     )
@@ -26,8 +31,9 @@ final class IslandCoordinator {
     /// - Parameter fixture: Events to replay instead of listening for live ones.
     func start(replaying fixture: URL?) {
         showIsland()
-        // Real providers arrive with M5. Until then live events have no consumer.
-        let providers: [any SessionProvider] = fixture == nil ? [] : AgentKind.allCases.map(FixtureProvider.init)
+        let providers: [any SessionProvider] = fixture == nil
+            ? [ClaudeProvider()] : AgentKind.allCases.map(FixtureProvider.init)
+        if fixture == nil { connections.refresh() }
         Task {
             await connect(providers)
             let router = EventRouter(providers: providers)
@@ -67,7 +73,7 @@ final class IslandCoordinator {
         }
         self.notch = notch
 
-        Task { [viewModel, hub] in await viewModel.follow(hub) }
+        Task { [viewModel, hub] in await viewModel.follow(hub.stream().droppingRested()) }
         Task { [viewModel] in
             for await hasSessions in Observations({ !viewModel.cards.isEmpty }) {
                 notch.isPresented = hasSessions
@@ -93,10 +99,14 @@ final class IslandCoordinator {
     private func connect(_ providers: [any SessionProvider]) async {
         for provider in providers {
             let snapshots = await provider.snapshots()
+            let driftEvents = await provider.driftEvents()
             Task { [hub] in
                 for await cards in snapshots {
                     await hub.update(agent: provider.agent, cards: cards)
                 }
+            }
+            Task { [weak self] in
+                for await event in driftEvents { self?.drift.append(event) }
             }
         }
     }

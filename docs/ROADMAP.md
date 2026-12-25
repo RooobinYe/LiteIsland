@@ -49,7 +49,7 @@ This roadmap is structured as **vertical, independently verifiable milestones** 
   - Strictly decoupled: accepts `collapsedContent` and `expandedContent` SwiftUI closures with zero knowledge of `SessionCard` or agents.
 - Create `LiteIslandUI`:
   - `IslandViewModel` (`@MainActor @Observable`) consuming `SessionHub.stream()`.
-  - `CollapsedNotchView`: monochrome active and total count; invisible when no session is active.
+  - `CollapsedNotchView`: monochrome active and total count, only a muted total while every session rests, and invisible without sessions.
   - `ExpandedSessionListView` & `SessionRowView`: Dark Aqua, white and semantic muted colors, concentric corners (`22 pt` outer / `8 pt` inset / `14 pt` row), flat inset rows, one exchange per card, hover-brightened resting rows, plain-text Markdown reply summary (links non-clickable).
   - SwiftUI `#Preview` fixtures covering idle, single thinking, multi-agent mixed, long Markdown, and error states.
 - Add an offscreen visual snapshot command/test (using `ImageRenderer`) that exports PNGs of collapsed, expanded, and hover/resting states to a temp folder so the `verify` skill can visually inspect UI changes.
@@ -130,6 +130,11 @@ The **Known inputs** below were learned from `CodeIsland` and from inspecting li
 - Fixture tests covering CLI turn, Desktop resume/thread dedup, guardian filtering, PID exit cleanup, and schema drift.
 
 ### M5.3 — `ClaudeProvider`
+- Confirmed inputs (Claude Code 2.1.358; fixtures recorded from Claude Desktop's engine):
+  - Claude Code loads `~/.claude/skills/<name>/` as a plugin by itself. Open sessions only pick it up after `/reload-plugins`.
+  - `Stop` carries `last_assistant_message` and `background_tasks`, and an interrupted turn fires `Interrupt` instead. Before 2.1.335 there is no `Interrupt` and no `model`; unknown hook names are ignored, so one installation serves every version. There, an interrupted turn stays `.thinking` until the next prompt or the silence limit.
+  - Approving a permission request fires no event. The card stays `.waiting` until the approved tool has finished.
+  - Claude Desktop keeps idle sessions running for hours, but ends them under memory pressure. Their cards go with them and return with the next prompt.
 - Known inputs: Claude Desktop runs the same engine and hooks as the CLI. Install hooks with `--capture-env CLAUDE_CODE_HOST_SESSION_ID`; `claude://code/continue?session=<that ID>` opens the exact Code-tab session, whereas the payload's `session_id` does not work there.
 - Isolated plugin-based hook installer (never mutating global `~/.claude/settings.json` directly) + clean uninstaller.
 - Covers both Claude Code CLI and Claude Desktop **Code tab** via the unified hook stream (no Chat/Cowork file scraping).
