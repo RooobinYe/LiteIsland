@@ -141,7 +141,7 @@ struct ReplyMarkdownTests {
         func run(_ content: String) throws -> AttributedString.Runs.Run {
             try #require(text.runs.first { String(text[$0.range].characters) == content })
         }
-        #expect(try run("b").foregroundColor == .codeHighlight.opacity(1))
+        #expect(try run("b").foregroundColor == .highlight.opacity(1))
         #expect(try run("c").inlinePresentationIntent == .emphasized)
         #expect(try run("c").font == nil)
         #expect(try run("重点").font == .system(size: IslandMetrics.textSize, weight: .medium))

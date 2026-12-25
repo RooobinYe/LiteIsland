@@ -36,7 +36,7 @@ struct SessionRowContent: View {
             VStack(alignment: .leading, spacing: 3) {
                 header
                 if let prompt = card.exchange.prompt {
-                    bubble(prompt)
+                    promptLine(prompt)
                 }
                 if let reply = card.exchange.replySummary {
                     if showsFullReply {
@@ -57,15 +57,18 @@ struct SessionRowContent: View {
         .contentShape(shape)
     }
 
-    /// In a bubble, as in a chat, which sets it apart from the reply even on a muted card.
-    private func bubble(_ prompt: String) -> some View {
-        Text(AttributedString(prompt: prompt).styled(isProminent: isProminent))
-            .foregroundStyle(isProminent ? Color.white.opacity(0.85) : Color.secondary)
-            .lineLimit(1)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 3)
-            .background(.white.opacity(0.1), in: .rect(cornerRadius: 7, style: .continuous))
-            .padding(.vertical, 2)
+    /// Behind the sign of a command line, which sets it apart from the reply even on a muted card.
+    private func promptLine(_ prompt: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Text(verbatim: ">")
+                .fontDesign(.monospaced)
+                .fontWeight(.semibold)
+                .foregroundStyle(Color.highlight.opacity(isProminent ? 1 : 0.7))
+                .accessibilityHidden(true)
+            Text(AttributedString(prompt: prompt).styled(isProminent: isProminent))
+                .foregroundStyle(isProminent ? Color.white.opacity(0.6) : Color.secondary)
+                .lineLimit(1)
+        }
     }
 
     private var shape: RoundedRectangle {

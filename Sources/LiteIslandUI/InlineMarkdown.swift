@@ -20,7 +20,7 @@ extension AttributedString {
         for (intent, range) in runs[\.inlinePresentationIntent] {
             guard let intent else { continue }
             if intent.contains(.code) {
-                result[range].foregroundColor = .codeHighlight.opacity(isProminent ? 1 : 0.7)
+                result[range].foregroundColor = .highlight.opacity(isProminent ? 1 : 0.7)
             }
             if intent.contains(.emphasized), !intent.contains(.stronglyEmphasized),
                self[range].characters.contains(where: { $0.columns == 2 }) {
@@ -36,5 +36,6 @@ extension AttributedString {
 }
 
 extension Color {
-    static let codeHighlight = Color(red: 0.96, green: 0.65, blue: 0.42)
+    /// Marks code and the start of a prompt.
+    static let highlight = Color(red: 0.96, green: 0.65, blue: 0.42)
 }
