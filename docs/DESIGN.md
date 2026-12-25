@@ -25,7 +25,8 @@ LiteIsland follows **macOS 26+ Human Interface Guidelines (HIG)** with zero cust
 
 ### Displays & Menu Bar Icons
 * Every display has its own island. Without a notch it is a small pill at the top center.
-* The push has to spend about 8 pt of upward travel against the screen edge, so a pointer passing by never opens the island.
+* The island opens the moment the pointer arrives at the top screen edge over it. Crossing it on the way to the menu bar does nothing. It closes 150 ms after the pointer leaves, unless the pointer returns before then.
+* Motion follows CodeIsland's `slim-fork`: the shape opens with a slight bounce and closes without one, while the content fades in a beat behind it and out well ahead of it.
 * Menu bar icons are located through Accessibility, because macOS 27 no longer gives them separate windows. Without that permission the island does not avoid them, and it never prompts for it. Next to a notch both indicators move to the left side when icons come too close; elsewhere the pill slides to the nearest gap.
 
 ### Collapsed State (Idle & Active)

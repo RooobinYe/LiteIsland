@@ -13,7 +13,7 @@ struct SessionRowView: View {
         }
         .buttonStyle(.plain)
         .onHover { hovering in
-            withAnimation(.easeOut(duration: 0.15)) { isHovered = hovering }
+            withAnimation(.easeOut(duration: 0.12)) { isHovered = hovering }
         }
     }
 }

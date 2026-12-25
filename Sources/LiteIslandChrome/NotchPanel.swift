@@ -39,7 +39,7 @@ private final class IslandWindow: NSPanel {
 
 /// Hosts the island and reports pointer movement over its visible part only.
 private final class IslandTrackingView: NSView {
-    var onPointerMoved: ((NSEvent) -> Void)?
+    var onPointerMoved: (() -> Void)?
     var onPointerExited: (() -> Void)?
 
     /// The island itself, without the panel's transparent surroundings.
@@ -59,8 +59,8 @@ private final class IslandTrackingView: NSView {
         ))
     }
 
-    override func mouseEntered(with event: NSEvent) { onPointerMoved?(event) }
-    override func mouseMoved(with event: NSEvent) { onPointerMoved?(event) }
+    override func mouseEntered(with event: NSEvent) { onPointerMoved?() }
+    override func mouseMoved(with event: NSEvent) { onPointerMoved?() }
     override func mouseExited(with event: NSEvent) { onPointerExited?() }
 }
 
@@ -69,11 +69,13 @@ private final class IslandTrackingView: NSView {
 final class NotchPanel<Collapsed: View, Expanded: View> {
     /// Long enough that slipping off the island and straight back does not close it.
     private static var collapseDelay: Duration { .milliseconds(150) }
+    /// The pointer stops on the top pixel row, which can land at 0 or 1 depending on rounding.
+    private static var edgeBand: CGFloat { 2 }
 
     let state: NotchState
     private let window = IslandWindow()
     private let trackingView = IslandTrackingView()
-    private var push = EdgePushDetector()
+    private var isPointerAtEdge = false
     private var pendingCollapse: Task<Void, Never>?
     /// In global AppKit coordinates. Replaced in tests.
     private let pointerLocation: () -> CGPoint
@@ -97,10 +99,7 @@ final class NotchPanel<Collapsed: View, Expanded: View> {
         hostingView.sizingOptions = []
         hostingView.autoresizingMask = [.width, .height]
         trackingView.addSubview(hostingView)
-        trackingView.onPointerMoved = { [weak self] event in
-            // `deltaY` grows downward.
-            self?.pointerMoved(to: pointerLocation(), upwardDelta: -event.deltaY)
-        }
+        trackingView.onPointerMoved = { [weak self] in self?.pointerMoved(to: pointerLocation()) }
         trackingView.onPointerExited = { [weak self] in self?.pointerExited() }
         window.contentView = trackingView
         apply(state.layout)
@@ -138,7 +137,6 @@ final class NotchPanel<Collapsed: View, Expanded: View> {
     func collapse() {
         pendingCollapse?.cancel()
         pendingCollapse = nil
-        push.reset()
         guard state.isExpanded else { return }
         withAnimation(.islandCollapse) { state.isExpanded = false }
         if window.isKeyWindow {
@@ -150,19 +148,19 @@ final class NotchPanel<Collapsed: View, Expanded: View> {
 
     // MARK: - Pointer
 
+    /// Expands when the pointer arrives at the top screen edge. Merely crossing the island on
+    /// the way to the menu bar does nothing.
     /// - Parameter location: In global AppKit coordinates.
-    func pointerMoved(to location: CGPoint, upwardDelta: CGFloat) {
+    func pointerMoved(to location: CGPoint) {
         pendingCollapse?.cancel()
         pendingCollapse = nil
-        guard !state.isExpanded else { return }
-        let distance = state.display.frame.maxY - location.y
-        if push.pointerMoved(distanceFromEdge: distance, upwardDelta: upwardDelta) {
-            expand()
-        }
+        let wasAtEdge = isPointerAtEdge
+        isPointerAtEdge = state.display.frame.maxY - location.y < Self.edgeBand
+        if isPointerAtEdge, !wasAtEdge { expand() }
     }
 
     func pointerExited() {
-        push.reset()
+        isPointerAtEdge = false
         guard state.isExpanded, pendingCollapse == nil else { return }
         pendingCollapse = Task { [weak self] in
             try? await Task.sleep(for: Self.collapseDelay)

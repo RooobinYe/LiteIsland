@@ -27,10 +27,23 @@ final class NotchState {
 extension Animation {
     /// Nil when the user asked for reduced motion.
     @MainActor static var islandExpand: Animation? { ifMotionAllowed(.spring(duration: 0.42, bounce: 0.18)) }
-    @MainActor static var islandCollapse: Animation? { ifMotionAllowed(.spring(duration: 0.34, bounce: 0)) }
+    @MainActor static var islandCollapse: Animation? { ifMotionAllowed(.spring(duration: 0.38, bounce: 0)) }
 
     @MainActor private static func ifMotionAllowed(_ animation: Animation) -> Animation? {
         NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? nil : animation
+    }
+}
+
+private extension AnyTransition {
+    /// Fades in a beat behind the growing shape and out well ahead of the shrinking one, so
+    /// the content never rides the shape's edge.
+    @MainActor static var islandContent: AnyTransition {
+        guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return .identity }
+        return .asymmetric(
+            insertion: .opacity.combined(with: .offset(y: -6))
+                .animation(.easeOut(duration: 0.22).delay(0.05)),
+            removal: .opacity.animation(.easeOut(duration: 0.1))
+        )
     }
 }
 
@@ -104,6 +117,6 @@ struct NotchShellView<Collapsed: View, Expanded: View>: View {
         }
         .scrollBounceBehavior(.basedOnSize)
         .frame(width: limit.width, height: min(state.contentHeight, limit.height - state.display.barHeight))
-        .transition(.opacity)
+        .transition(.islandContent)
     }
 }
