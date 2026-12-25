@@ -97,11 +97,12 @@ Every `context` field is optional. `HookContext.defaultFocusTarget` derives the 
 `capturedAt` is milliseconds since 1970, stamped by the sender. The server drains connections in accept order, so consecutive hooks stay ordered even though each one is a separate process.
 
 ### Law 4 — Single Ownership Model (No Polling vs. Hook Races)
-Every provider has exactly one lifecycle authority (hooks or extension). Transcript/JSONL readers are strictly **read-only tail-window extractors** (reading only the last N KB of a file to populate `SessionExchange`) and may never create or resurrect sessions on their own.
+Every provider has exactly one lifecycle authority (hooks or extension). Transcript/JSONL readers are strictly **read-only tail-window extractors** (reading only the last N KB of a file to populate `SessionExchange`) and may never create or resurrect sessions on their own. One setting is read from there as well, because no hook carries it: whether Codex lets a model decide on approvals, in which case `PermissionRequest` does not wait for the user.
 
 ### Law 5 — Kernel-Grade Liveness (Zero Zombie Cards)
 * For CLI sessions with a known host PID, attach a `DispatchSource.makeProcessSource(identifier: pid, eventMask: .exit)` (`kqueue`, zero polling overhead) so dead terminals/processes immediately settle or evict their cards.
 * Desktop hosts have a `hostPID` too, but Codex Desktop's app-server and Antigravity's `language_server` serve many sessions from one process: its exit settles all of them, and its survival proves nothing about a single session.
+* Codex CLI does the same for all terminals, in a background server that outlives them. `CodexProvider` therefore watches the terminal's own `codex` process as well: its exit evicts a resting card, while a running turn still completes.
 * Every `.thinking` session carries a provider-defined liveness ceiling; if no heartbeat/event/tail delta occurs beyond the ceiling, transition cleanly instead of hanging forever.
 
 ### Law 6 — Built-In Drift Detection & Event Replay

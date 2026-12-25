@@ -121,7 +121,17 @@ The **Known inputs** below were learned from `CodeIsland` and from inspecting li
 - Fixture tests covering normal turn, long reasoning, Stop-with-background-tasks, and unknown/drifted events.
 
 ### M5.2 — `CodexProvider`
-- Known inputs: `codex://threads/<session_id>` opens the exact Desktop thread, so no extra variable is needed. Codex runs new hooks only after the user reviews them in `/hooks`, so Connect must say so. `Interrupt` and `SessionEnd` hook timeouts are capped at 3 s.
+- Confirmed inputs (Codex CLI 0.177.4 and Codex Desktop's engine 0.180.0-alpha.5.1; fixtures recorded from both):
+  - Codex runs new hooks only after the user reviews them, in `/hooks` or in Codex Desktop's settings, so Connect says so. It remembers the review by the hook's position in `~/.codex/hooks.json` and its exact definition. LiteIsland's hooks therefore go last, keep their place, and call the bridge at a fixed path, so that updates need no new review.
+  - `Interrupt` and `SessionEnd` hook timeouts are capped at 3 s.
+  - Opening or resuming a conversation fires nothing before the first prompt, and a resumed one keeps its `session_id`.
+  - A failed turn has no `Stop`, only a `PostModelRequest` with `status: "failed"` for each attempt. The card shows the error once Codex has not tried again for 10 s.
+  - Neither approving nor declining fires an event. The next `PreModelRequest` ends `.waiting`, after the approved tool has finished.
+  - `PermissionRequest` also fires when a model decides instead of the user. Only the transcript names the reviewer.
+  - `guardian` threads run no hooks. `/review` does, in a thread of its own that never reports its end, so it shows no activity.
+  - The CLI runs the sessions of all terminals in one background server, whose hooks do not name the terminal. The provider takes the one that received a keystroke just before the prompt. The server completes a turn even if its terminal is closed.
+  - Only the default `~/.codex` is supported, not another `CODEX_HOME`.
+- Known input, still to be tried live: `codex://threads/<session_id>` opens the exact Desktop thread, so no extra variable is needed.
 - Pure hook ownership for both Codex CLI and Codex Desktop (**zero discovery polling**).
 - Enforce one card per Codex Desktop conversation; filter out `guardian` auto-review threads.
 - Hook installer without writing deprecated `features.hooks` into `config.toml` + clean uninstaller.
