@@ -137,6 +137,8 @@ LiteIsland/
 ├── Package.swift
 ├── Info.plist
 ├── LiteIsland.entitlements
+├── AppIcon.icon/               # Icon Composer document (placeholder)
+├── scripts/                    # verify.sh, build-app.sh, build-dmg.sh, create-signing-identity.sh
 ├── AGENTS.md
 ├── docs/
 │   ├── PRODUCT.md
