@@ -1,0 +1,163 @@
+# Architecture Specification — LiteIsland
+
+## 1. Platform & Toolchain
+
+* **Minimum OS:** **macOS 26.0+** (Liquid Glass native APIs, concentric corner geometry, Swift 6 strict concurrency).
+* **Progressive macOS 27+ Enhancements:** Guard optional macOS 27 refinements (such as `@Environment(\.appearsActive)` for inactive window dimming) with `if #available(macOS 27, *)` while keeping macOS 26 as the baseline.
+* **Language & Concurrency:** Swift 6 (`swift-tools-version: 6.2`), `Sendable` value types across module boundaries, Swift `actor` isolation for every provider and hub, `@MainActor @Observable` view state for UI.
+* **Coexistence with `CodeIsland`:**
+  * Bundle ID: `com.rooobinye.liteisland`
+  * IPC Socket: `~/Library/Application Support/LiteIsland/run/ipc.sock`
+  * Bridge binary: `liteisland-bridge`
+  * Pi extension folder: `~/.pi/agent/extensions/pi-liteisland/`
+  * Zero file/socket/defaults overlap with `CodeIsland`, allowing both apps to run side by side during development.
+
+---
+
+## 2. High-Level Data Flow
+
+```text
+┌───────────────────┐   ┌───────────────────┐   ┌───────────────────┐   ┌───────────────────┐
+│  Claude (CLI/App) │   │  Codex (CLI/App)  │   │    Antigravity    │   │        Pi         │
+└─────────┬─────────┘   └─────────┬─────────┘   └─────────┬─────────┘   └─────────┬─────────┘
+          │ hook                  │ hook                  │ hook                  │ extension
+          ▼                       ▼                       ▼                       │
+   ┌──────────────────────────────────────────────────────────────────┐           │
+   │  liteisland-bridge (fire-and-forget NDJSON, <5ms, captures TTY,  │           │
+   │  Ghostty/tmux env, PPID ancestry -> FocusTarget)                 │           │
+   └──────────────────────────────┬───────────────────────────────────┘           │
+                                  └───────────────────────┬───────────────────────┘
+                                                          ▼
+                                  Unix Socket (~/Library/Application Support/LiteIsland/run/ipc.sock)
+                                                          │
+                                                          ▼
+                                         ┌────────────────────────────────┐
+                                         │    LiteIslandTransport         │
+                                         │  - NDJSON Framing              │
+                                         │  - Optional 30s Event Recorder │
+                                         │  - Fixture Replay Injector     │
+                                         └────────────────┬───────────────┘
+                                                          │ RawHookEnvelope (by agent)
+                    ┌─────────────────────┬───────────────┴───────────────┬─────────────────────┐
+                    ▼                     ▼                               ▼                     ▼
+          ┌──────────────────┐  ┌──────────────────┐            ┌──────────────────┐  ┌──────────────────┐
+          │  ClaudeProvider  │  │  CodexProvider   │            │ AntigravityProv. │  │    PiProvider    │
+          │  (actor)         │  │  (actor)         │            │  (actor)         │  │  (actor)         │
+          │  - Private FSM   │  │  - Private FSM   │            │  - Private FSM   │  │  - Private FSM   │
+          │  - kqueue PID    │  │  - kqueue PID    │            │  - Bg task guard │  │  - Direct model  │
+          │  - Tail reader   │  │  - Tail reader   │            │  - Bundle target │  │  - Extension     │
+          │  - Drift check   │  │  - Drift check   │            │  - Drift check   │  │  - Drift check   │
+          └────────┬─────────┘  └────────┬─────────┘            └────────┬─────────┘  └────────┬─────────┘
+                   │ AsyncStream<[SessionCard]> (immutable projections)                        │
+                   └─────────────────────┴───────────────┬───────────────┴─────────────────────┘
+                                                         ▼
+                                         ┌────────────────────────────────┐
+                                         │      SessionHub (actor)        │
+                                         │   ~100 LOC merge & sort only   │
+                                         │   ZERO agent-specific logic    │
+                                         └────────────────┬───────────────┘
+                                                          ▼
+                                         ┌────────────────────────────────┐
+                                         │   IslandViewModel (@Observable)│
+                                         │   NotchChrome + IslandUI       │
+                                         └────────────────────────────────┘
+```
+
+---
+
+## 3. Six Architectural Iron Laws
+
+### Law 1 — Zero Agent Awareness in Core, Chrome, and UI
+`LiteIslandCore`, `LiteIslandChrome`, and `LiteIslandUI` must never branch on agent-specific semantics (`if agent == .codex`, `case "antigravity"`). The only shared identifier is a small `AgentKind` enum for display metadata (name, icon, accent badge).
+
+### Law 2 — Provider-Owned Private State Machines → Immutable Projections
+Each agent owns its complete internal state machine inside its own `actor`. Quirks (silent thinking, background compaction, guardian filtering, background task Stop retention) never leak into `SessionHub`. Each provider emits session state only as immutable `[SessionCard]` snapshots over `AsyncStream`; schema drift travels on a separate diagnostic stream (Law 6).
+
+### Law 3 — Strict Fire-and-Forget Transport (`< 5 ms`)
+Because LiteIsland never blocks agents for interactive approvals, `liteisland-bridge` is strictly one-way:
+1. Read stdin to EOF, so the agent never sees a broken pipe. A 250 ms safety net covers callers that never close stdin; it is the only case allowed past the 50 ms budget.
+2. Capture the execution context as a `FocusTarget`:
+   * With a terminal: `.terminal` carrying `TERM_PROGRAM`, bundle ID, controlling TTY, tmux pane + server socket, Ghostty surface ID, and `hostPID`. Hooks usually run through `sh -c`, so `hostPID` is the first ancestor that is **not a shell**, never plain `getppid()`.
+   * Without any terminal but with `__CFBundleIdentifier`: `.desktopApp`.
+3. Wrap in a single NDJSON `RawHookEnvelope`. An event whose encoded line exceeds `256 KB` is dropped whole, never truncated into malformed JSON.
+4. Connect to the Unix socket, write, and close within 30 ms, then exit `0` without printing anything.
+5. If LiteIsland is not running, exit `0` silently. Never break an agent hook.
+
+The wire format is defined once, in `HookWire`, and is identical for the bridge, the Pi extension, and `.jsonl` fixtures:
+
+```json
+{"agent":"pi","eventName":"turn_end","capturedAt":1766650000000,"payloadJSON":"{}","capturedFocus":{"kind":"terminal","tty":"/dev/ttys003","hostPID":123}}
+```
+
+`capturedAt` is milliseconds since 1970, stamped by the sender. The server drains connections in accept order, so consecutive hooks stay ordered even though each one is a separate process.
+
+### Law 4 — Single Ownership Model (No Polling vs. Hook Races)
+Every provider has exactly one lifecycle authority (hooks or extension). Transcript/JSONL readers are strictly **read-only tail-window extractors** (reading only the last N KB of a file to populate `SessionExchange`) and may never create or resurrect sessions on their own.
+
+### Law 5 — Kernel-Grade Liveness (Zero Zombie Cards)
+* For CLI sessions with a known host PID, attach a `DispatchSource.makeProcessSource(identifier: pid, eventMask: .exit)` (`kqueue`, zero polling overhead) so dead terminals/processes immediately settle or evict their cards.
+* Every `.thinking` session carries a provider-defined liveness ceiling; if no heartbeat/event/tail delta occurs beyond the ceiling, transition cleanly instead of hanging forever.
+
+### Law 6 — Built-In Drift Detection & Event Replay
+To prevent recorded test fixtures from going stale when upstream agents update:
+* Providers parse incoming JSON tolerantly and emit a `SchemaDriftEvent` whenever they encounter unknown event types, missing expected fields, or unexpected state transitions.
+* Drift is published on `SessionProvider.driftEvents()`, separate from `snapshots()`. The Diagnostics menu consumes it directly; `SessionHub` never sees it. Events name the unexpected field or event but never carry payload values.
+* The transport layer supports an on-demand **30-second live capture** (size-bounded, dropping the oldest events first; nothing is retained outside an explicit capture) that exports a sanitized `.jsonl` fixture on demand, plus a **Replay mode** that feeds any `.jsonl` fixture directly into providers for instant offline UI/FSM verification.
+
+---
+
+## 4. Target & Directory Layout
+
+Target codebase size: **~3,000–5,000 lines of Swift** (excluding tests).
+
+```text
+LiteIsland/
+├── Package.swift
+├── Info.plist
+├── LiteIsland.entitlements
+├── AGENTS.md
+├── docs/
+│   ├── PRODUCT.md
+│   ├── ARCHITECTURE.md
+│   ├── DESIGN.md
+│   ├── SECURITY.md
+│   └── ROADMAP.md
+├── Sources/
+│   ├── LiteIslandCore/         # Pure value models, Provider protocol, SessionHub (~400 LOC)
+│   ├── LiteIslandTransport/    # Unix socket server, NDJSON framing, recorder/replayer (~400 LOC)
+│   ├── LiteIslandFocus/        # FocusRouter: NSRunningApplication, AXUIElement, osascript (~500 LOC)
+│   ├── LiteIslandProviders/    # Autonomous providers (each self-contained: FSM + Installer + Tailer)
+│   │   ├── Claude/
+│   │   ├── Codex/
+│   │   ├── Antigravity/
+│   │   └── Pi/
+│   ├── LiteIslandChrome/       # NSPanel notch shell, geometry, multi-display, top-edge push (~600 LOC)
+│   ├── LiteIslandUI/           # Pure SwiftUI views: Notch views, Onboarding, Preview fixtures (~800 LOC)
+│   ├── LiteIsland/             # App entry point, MenuBarExtra, dependency wiring (~200 LOC)
+│   └── LiteIslandBridge/       # Ultra-thin CLI bridge executable (~250 LOC)
+└── Tests/
+    ├── LiteIslandCoreTests/
+    ├── LiteIslandTransportTests/ # Framing, socket server, capture/replay, real bridge binary
+    └── LiteIslandProvidersTests/ # Pure deterministic event-sequence tests per agent
+```
+
+---
+
+## 5. Testing Strategy
+
+* **Swift Testing (`import Testing`)** across all unit tests.
+* **Provider FSM Tests**: Feed recorded `.jsonl` event sequences into each provider's pure reducer/actor and assert exact `[SessionCard]` transitions (no running agents or real filesystem needed).
+* **Transport & Focus Unit Tests**: Verify framing, truncation/oversized payload protection, drift detection, and `argv`-based `osascript` argument construction without executing real scripts.
+* **UI Previews & Replay Harness**: Every view in `LiteIslandUI` must render cleanly in SwiftUI `#Preview` using static `SessionCard` fixtures, decoupled completely from `NSPanel` and live sockets.
+* **End-to-End Verification Gate (`./scripts/verify.sh` & `verify` skill)**: Every non-trivial change runs through `./scripts/verify.sh` (build, Swift Testing suite, adversarial `liteisland-bridge` latency/payload tests under `< 50 ms`, and automated architecture/security boundary checks), plus visual snapshot inspection for UI changes.
+
+## 6. Lightweight Engineering Budgets (No Heavy Telemetry)
+
+Rather than building a monitoring stack or benchmark suite, LiteIsland enforces four simple pass/fail budgets:
+
+| Budget | Target | Why |
+| :--- | :--- | :--- |
+| **`liteisland-bridge` latency** | `< 50 ms`, always exits `0` | Hook execution must never stall or break an agent turn. |
+| **Idle CPU / Memory** | `~0%` idle CPU, `< 60 MB` RSS | Event-driven + `kqueue` liveness; proves no hidden polling loops. |
+| **File & Core Discipline** | `SessionHub` stays a pure aggregator; review responsibilities if a file passes `~600–800 LOC` | Prevents another 6,900-line `AppState` monolith without forcing artificial micro-files. |
+| **Boundary Hygiene** | `0` agent branches in `Core`/`Chrome`/`UI`; `0` forbidden TCC APIs | Enforced automatically in `./scripts/verify.sh`. |

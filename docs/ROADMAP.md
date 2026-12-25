@@ -1,0 +1,161 @@
+# Implementation Roadmap — LiteIsland
+
+This roadmap is structured as **vertical, independently verifiable milestones** designed for incremental AI-assisted or human implementation.
+
+## How to Execute a Milestone
+
+1. Read `docs/PRODUCT.md`, `docs/ARCHITECTURE.md`, `docs/DESIGN.md`, and `docs/SECURITY.md` before starting.
+2. Work on **one milestone (or one sub-milestone under M5) at a time**. Do not pull forward later milestones or add out-of-scope features.
+3. End every milestone by running `./scripts/verify.sh` and checking every item under **Done When**.
+4. Keep commits focused per milestone so any step can be reviewed or reverted cleanly.
+
+---
+
+## M1 — Local IPC Transport, Real Bridge & Replay Harness
+
+**Goal:** Establish the real fire-and-forget wire path from external hooks to LiteIsland, plus the 30s live capture and fixture replay pipeline.
+
+**Modules:** `LiteIslandTransport` (new target), `LiteIslandBridge`
+
+**Scope:**
+- Create `LiteIslandTransport` target:
+  - Unix domain socket server at `~/Library/Application Support/LiteIsland/run/ipc.sock` (create parent dir with `0700`, socket with `0600`, clean up stale socket on startup).
+  - Bounded NDJSON framing (`<= 256 KB` per line; reject/drop oversized or malformed lines without crashing).
+  - Dispatch decoded `RawHookEnvelope` values to registered providers by `agent`.
+  - Built-in **30-second live capture ring** (sanitized/redacted option) exporting `.jsonl` fixtures, and a **Replay** runner that feeds `.jsonl` fixtures into providers.
+- Upgrade `Sources/LiteIslandBridge/main.swift`:
+  - Send `RawHookEnvelope` as single-line NDJSON over POSIX Unix socket with strict non-blocking timeout (`<= 50 ms`).
+  - Capture `TERM_PROGRAM`, `TMUX_PANE`, Ghostty variables, TTY, and the host agent PID (first non-shell ancestor) into `FocusTarget`.
+  - Exit `0` silently on missing socket, timeout, or any I/O failure.
+
+**Done When:**
+- Integration test launches the socket server on a temporary path, executes the built `liteisland-bridge` binary, and asserts exact `RawHookEnvelope` delivery.
+- `./scripts/verify.sh` passes all adversarial bridge cases (missing socket, empty stdin, malformed JSON, 512 KB payload) with `exit 0` and `< 50 ms` latency.
+- Replay test feeds a multi-line `.jsonl` fixture and verifies ordered dispatch.
+
+---
+
+## M2 — Notch Chrome, Native Island UI & Visual Snapshot Verification
+
+**Goal:** Build the decoupled macOS 26+ notch window shell and pure SwiftUI island views—completely driven by mock/replay fixtures before wiring any real agent.
+
+**Modules:** `LiteIslandChrome` (new target), `LiteIslandUI` (new target), `LiteIsland`
+
+**Scope:**
+- Create `LiteIslandChrome`:
+  - `NotchPanelController` (`NSPanel` hugging physical notch geometry; graceful top-center fallback on non-notch displays; multi-display & fullscreen Space support; menu bar icon avoidance).
+  - Zen-style top-edge push gesture to expand and smooth spring collapse straight back into the notch.
+  - Take key focus on click before routing so one click always works.
+  - Strictly decoupled: accepts `collapsedContent` and `expandedContent` SwiftUI closures with zero knowledge of `SessionCard` or agents.
+- Create `LiteIslandUI`:
+  - `IslandViewModel` (`@MainActor @Observable`) consuming `SessionHub.stream()`.
+  - `CollapsedNotchView`: monochrome active count / subtle thinking indicator; invisible when empty.
+  - `ExpandedSessionListView` & `SessionRowView`: Dark Aqua, semantic colors (`.primary`/`.secondary`/`.tertiary`), concentric corners (`22 pt` outer / `8 pt` inset / `14 pt` row), flat inset rows, one exchange per card, hover-brightened resting rows, plain-text Markdown reply summary (links non-clickable).
+  - SwiftUI `#Preview` fixtures covering idle, single thinking, multi-agent mixed, long Markdown, and error states.
+- Add an offscreen visual snapshot command/test (using `ImageRenderer`) that exports PNGs of collapsed, expanded, and hover/resting states to a temp folder so the `verify` skill can visually inspect UI changes.
+
+**Done When:**
+- App launches, displays replay fixture cards in the notch, expands smoothly on top-edge push, and collapses back cleanly.
+- Rendered PNG snapshots pass visual inspection (no clipped text, balanced padding, strict concentric corners, readable Dark Aqua contrast).
+- `./scripts/verify.sh` passes and confirms zero agent-specific branching in `Chrome`/`UI`.
+
+---
+
+## M3 — Deterministic Focus Router (`LiteIslandFocus`)
+
+**Goal:** Clicking any session card reliably brings the exact desktop window or terminal tab to the foreground in one click.
+
+**Modules:** `LiteIslandFocus` (new target)
+
+**Scope:**
+- Implement `FocusRouter`:
+  - `.desktopApp(bundleIdentifier, windowHint)`: activate via `NSRunningApplication` and refine window selection via `AXUIElement` when `windowHint` is present (never triggering Screen Recording).
+  - `.terminal(TerminalRoute)`: prioritize Ghostty tab/surface, tmux pane switching, and Terminal/iTerm fallback.
+  - Out-of-process `/usr/bin/osascript` runner off the main thread with `<= 5 s` timeout and **strict `argv` parameter passing** (`on run argv ...`), zero string interpolation into AppleScript or `/bin/sh`.
+- Wire card clicks in `LiteIsland` to `FocusRouter`.
+
+**Done When:**
+- Unit tests verify `osascript` command construction with adversarial inputs (spaces, single/double quotes, backslashes, newlines).
+- Manual live verification: clicking a test card jumps straight to a specific Ghostty tab and to a desktop app window on the first click.
+- `./scripts/verify.sh` passes with zero forbidden shell/TCC patterns.
+
+---
+
+## M4 — Skydive-Inspired Onboarding, Setup & Menu Bar
+
+**Goal:** Deliver a refined macOS 26+ Liquid Glass first-run walkthrough that replaces any bloated settings window.
+
+**Modules:** `LiteIslandUI`, `LiteIsland`
+
+**Scope:**
+- Build the 3-step frameless Liquid Glass **Onboarding / Setup & Status** floating window (with `@available(macOS 27, *)` `@Environment(\.appearsActive)` support):
+  - **Step 1 — Welcome:** Miniature animated notch preview + concise value proposition + **Get Started**.
+  - **Step 2 — Accessibility Permission:** Clear one-sentence explanation + deep-link button to `Privacy_Accessibility` + live `AXIsProcessTrusted()` polling that automatically checks green (`✓`) and advances when granted + subtle footnote explaining on-demand Automation prompts (and reassuring no Screen Recording).
+  - **Step 3 — Connect 4 Agents & Try Live:** 4 inset rows (`Claude`, `Codex`, `Antigravity`, `Pi`) rendering an agent-neutral connection state (status, Connect/Disconnect control, path disclosure), plus a **Send Test Card** button that pushes a real card into the notch immediately. Detection and installation are provider-owned and arrive in M5: until an agent's provider exists, its live row is shown as unavailable, and the other states are covered by fixtures.
+- Minimal monochrome `MenuBarExtra`:
+  - Active session count header, **Setup & Status…**, **Launch at Login** (`SMAppService.mainApp`), **Diagnostics** submenu (Schema Drift viewer fed by `SessionProvider.driftEvents()`, Capture 30s Live Events, Replay Fixture…), **Quit**.
+- Extend visual snapshot harness to render all 3 onboarding steps for `verify`.
+
+**Done When:**
+- First launch presents the Liquid Glass onboarding flow cleanly; granting Accessibility auto-advances without manual refresh.
+- Clicking **Send Test Card** triggers the live notch card; visual snapshots of all 3 steps, including every Step 3 row state, look crisp in Dark/Light contexts.
+- `./scripts/verify.sh` passes.
+
+---
+
+## M5 — Deep Agent Providers (`LiteIslandProviders`)
+
+Implement **one provider per focused session/PR**. Every provider lives in its own isolated folder (`Sources/LiteIslandProviders/<Agent>/`) containing its own `actor` FSM, idempotent/atomic `Installer` + `Uninstaller`, optional read-only tail-window reader, `kqueue` PID exit watcher (where applicable), `SchemaDriftEvent` detector, and deterministic `.jsonl` fixture unit tests.
+
+Each sub-milestone also makes its agent's row in onboarding Step 3 live: on-disk detection, one-click Connect/Disconnect backed by the provider's installer, and the exact path it touches.
+
+### M5.1 — `AntigravityProvider`
+- Hook installer (explicitly **omitting `PreToolUse`**, cleaning legacy entries if any) + clean uninstaller.
+- Preserve `.thinking` across long reasoning stretches and turn transitions.
+- Keep `.thinking` on `Stop` while background tasks/subagents remain active.
+- Populate `.desktopApp` focus target for Antigravity app bundle activation.
+- Fixture tests covering normal turn, long reasoning, Stop-with-background-tasks, and unknown/drifted events.
+
+### M5.2 — `CodexProvider`
+- Pure hook ownership for both Codex CLI and Codex Desktop (**zero discovery polling**).
+- Enforce one card per Codex Desktop conversation; filter out `guardian` auto-review threads.
+- Hook installer without writing deprecated `features.hooks` into `config.toml` + clean uninstaller.
+- Read-only tail-window reader for latest exchange (`prompt` + `replySummary`) + `kqueue` PID liveness for CLI sessions.
+- Focus routing to exact Ghostty/terminal tab (CLI) or Codex Desktop thread/window.
+- Fixture tests covering CLI turn, Desktop resume/thread dedup, guardian filtering, PID exit cleanup, and schema drift.
+
+### M5.3 — `ClaudeProvider`
+- Isolated plugin-based hook installer (never mutating global `~/.claude/settings.json` directly) + clean uninstaller.
+- Covers both Claude Code CLI and Claude Desktop **Code tab** via the unified hook stream (no Chat/Cowork file scraping).
+- Enforce all behavioral invariants: ignore reopened past sessions without new activity, preserve `.thinking` across silent turns, ignore background compaction on idle sessions, preserve model label across restarts.
+- Read-only tail-window reader for exchange summary + `kqueue` PID liveness.
+- Fixture tests covering every edge case above plus schema drift.
+
+### M5.4 — `PiProvider`
+- Self-contained extension installer writing `~/.pi/agent/extensions/pi-liteisland/index.ts` (and clean uninstaller removing the folder).
+- Direct structured lifecycle events + model ID over `ipc.sock`.
+- Fixture tests covering turn lifecycle, model updates, terminal jump routing, and schema drift.
+
+**Done When (for each sub-milestone):**
+- Connect and Disconnect work from **Setup & Status**: connecting twice changes nothing further, and disconnecting removes only LiteIsland's entries.
+- Unit tests pass against recorded/synthetic `.jsonl` fixtures for all listed edge cases.
+- Live end-to-end run with the real agent updates the notch accurately, jumps back on click, cleans up cleanly when the session/process exits, and triggers zero drift warnings.
+- `./scripts/verify.sh` passes.
+
+---
+
+## M6 — Packaging, Stable Code Signing & Daily Cutover
+
+**Goal:** Package `LiteIsland.app` cleanly for daily use with persistent TCC permissions and verify steady-state resource budgets.
+
+**Scope:**
+- Build script (`scripts/build-app.sh` / `scripts/build-dmg.sh`) assembling `LiteIsland.app` (embedding `liteisland-bridge` under `Contents/Helpers/`, `Info.plist`, entitlements, and `AppIcon`).
+- Stable local code signing support (Apple Development or fixed local certificate) so macOS Accessibility permissions persist across rebuilds.
+- Optional GitHub Actions workflow (`workflow_dispatch`) for ARM64 macOS DMG builds.
+- Steady-state verification during real daily use with all 4 agents:
+  - Idle CPU `~0%` (confirming no hidden polling timers)
+  - Resident memory `< 60 MB`
+  - Zero zombie cards after killing/closing terminals and desktop apps
+
+**Done When:**
+- Signed `LiteIsland.app` runs daily alongside (then replaces) `CodeIsland`, passes all budgets in `docs/ARCHITECTURE.md`, and `./scripts/verify.sh` passes.

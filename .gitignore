@@ -1,0 +1,11 @@
+# macOS & SwiftPM
+.DS_Store
+.build/
+.swiftpm/
+*.xcodeproj/
+*.xcworkspace/
+DerivedData/
+
+# Local captures & logs
+*.capture.jsonl
+.liteisland-debug/
