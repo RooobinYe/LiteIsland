@@ -42,10 +42,9 @@ struct ContextCaptureTests {
             hostPID: 80, cwd: "/repo", bundleIdentifier: "com.mitchellh.ghostty",
             tty: "/dev/ttys003", terminalProgram: "ghostty", ghosttySurfaceID: "S1"
         ))
-        #expect(context.defaultFocusTarget == .terminal(TerminalRoute(
-            program: "ghostty", bundleIdentifier: "com.mitchellh.ghostty",
-            tty: "/dev/ttys003", ghosttySurfaceID: "S1"
-        )))
+        #expect(context.defaultFocusTarget == .terminal(
+            bundleIdentifier: "com.mitchellh.ghostty", tty: "/dev/ttys003"
+        ))
     }
 
     @Test("Claude Desktop keeps the engine PID and the requested session variable")
@@ -96,10 +95,9 @@ struct ContextCaptureTests {
                 "__CFBundleIdentifier": "com.googlecode.iterm2",
             ]
         )
-        #expect(context.defaultFocusTarget == .terminal(TerminalRoute(
-            program: "tmux", bundleIdentifier: "com.googlecode.iterm2", tty: "/dev/ttys009",
-            tmuxPane: "%7", tmuxSocket: "/tmp/tmux-501/work"
-        )))
+        #expect(context.defaultFocusTarget == .terminal(
+            bundleIdentifier: "com.googlecode.iterm2", tty: "/dev/ttys009"
+        ))
     }
 
     @Test("an orphaned host is not mistaken for the app it runs in")

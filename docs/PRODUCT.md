@@ -7,7 +7,7 @@
 It does exactly two things well:
 
 1. **Ambient Visibility** — Shows what your active AI agents are doing right now (thinking, waiting, or finished) directly from the MacBook notch, displaying **one exchange per card** (last prompt + latest reply summary).
-2. **One-Click Return** — Clicking any card immediately brings focus to the exact desktop window or terminal tab (e.g., Ghostty tab, tmux pane, Codex Desktop thread, Antigravity window, Claude Desktop window).
+2. **One-Click Return** — Clicking any card immediately brings focus to the exact desktop window or terminal tab (e.g., Ghostty tab, Codex Desktop thread, Antigravity window, Claude Desktop window).
 
 ---
 
@@ -63,6 +63,7 @@ To prevent LiteIsland from ever regressing into a bloated multi-ten-thousand-lin
 * No interactive tool-approval / permission-request modals inside the notch (display-only; approve in the agent itself).
 * No global keyboard shortcuts or floating completion toast popups.
 * No push notifications, usage quotas, plan limits, session recaps, follow-up reminders, or remote SSH installers.
+* No exact tab selection beyond terminals that expose a tab's TTY for scripting (currently Ghostty), and no tmux pane switching. A click still activates any other terminal.
 * No multi-language localization (`L10n`) — clean English (or single chosen UI language) only.
 * No heavy multi-tab Settings window — replaced by a lightweight Onboarding / Setup & Status panel + menu bar menu.
 

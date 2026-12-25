@@ -16,6 +16,8 @@ public struct HookContext: Codable, Sendable, Hashable {
     public var tmuxPane: String?
     /// Socket path of the tmux server owning `tmuxPane` (needed for non-default servers).
     public var tmuxSocket: String?
+    /// `GHOSTTY_SURFACE_ID`. Not a jump target: Ghostty's scripting interface uses different IDs
+    /// and finds a tab by `tty` instead.
     public var ghosttySurfaceID: String?
     /// Agent-specific variables that the provider's installer asked for with `--capture-env`.
     public var environment: [String: String]?
@@ -45,16 +47,8 @@ public struct HookContext: Codable, Sendable, Hashable {
     /// The jump target implied by these facts alone. Providers that know a more precise one,
     /// such as an exact desktop conversation, override it.
     public var defaultFocusTarget: FocusTarget? {
-        if tty != nil || tmuxPane != nil {
-            return .terminal(TerminalRoute(
-                program: terminalProgram,
-                bundleIdentifier: bundleIdentifier,
-                tty: tty,
-                tmuxPane: tmuxPane,
-                tmuxSocket: tmuxSocket,
-                ghosttySurfaceID: ghosttySurfaceID
-            ))
-        }
-        return bundleIdentifier.map { .desktopApp(bundleIdentifier: $0) }
+        guard let bundleIdentifier else { return nil }
+        return tty.map { .terminal(bundleIdentifier: bundleIdentifier, tty: $0) }
+            ?? .desktopApp(bundleIdentifier: bundleIdentifier)
     }
 }

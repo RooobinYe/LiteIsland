@@ -35,6 +35,8 @@ This document defines what LiteIsland actually protects against—and just as im
     // Good: fixed script + argv
     // osascript -e 'on run argv ... end run' -- <untrustedValue>
     ```
+  * `Command.appleScript` takes its source as a `StaticString`, so interpolation does not compile. It is the only place that runs AppleScript.
+  * Deep links combine a compile-time prefix with an ID limited to letters, digits, `-`, and `_`, and are only ever opened in the target app itself.
   * Run `osascript` out-of-process with a strict timeout (e.g., `<= 5 s`) off the main thread.
 
 ### Asset D — Local IPC Boundary & Transcript Privacy
@@ -50,7 +52,7 @@ This document defines what LiteIsland actually protects against—and just as im
 ### Asset E — macOS Privacy Permissions (Least Privilege TCC)
 * **Allowed permissions:**
   * **Accessibility (`AXIsProcessTrusted`)** — required for window/tab focus routing.
-  * **Automation (`com.apple.security.automation.apple-events`)** — required on demand to instruct terminal apps (e.g., Ghostty, Terminal, iTerm) to select a tab.
+  * **Automation (`com.apple.security.automation.apple-events`)** — required on demand to instruct terminal apps (currently Ghostty) to select a tab.
 * **Strictly Forbidden permissions:**
   * **No Screen Recording** (never call APIs that trigger Screen Recording prompts, such as reading other apps' window names via `CGWindowListCopyWindowInfo` when avoidable).
   * **No Full Disk Access**, **No Microphone**, **No Camera**, **No Contacts/Location**, **No Root elevation**.

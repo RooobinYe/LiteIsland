@@ -91,7 +91,7 @@ The wire format is defined once, in `HookWire`, and is identical for the bridge,
 {"agent":"pi","eventName":"turn_end","capturedAt":1766650000000,"payloadJSON":"{}","context":{"hostPID":123,"tty":"/dev/ttys003","cwd":"/repo"}}
 ```
 
-Every `context` field is optional. `HookContext.defaultFocusTarget` derives the jump target (terminal if there is a TTY or tmux pane, otherwise the desktop app); providers override it when they know an exact conversation.
+Every `context` field is optional. `HookContext.defaultFocusTarget` derives the jump target (a terminal tab if there is a TTY, otherwise the desktop app); providers override it when they know an exact conversation, by adding a `DeepLink` with a fixed prefix and a validated ID.
 
 `capturedAt` is milliseconds since 1970, stamped by the sender. The server drains connections in accept order, so consecutive hooks stay ordered even though each one is a separate process.
 
@@ -108,6 +108,12 @@ To prevent recorded test fixtures from going stale when upstream agents update:
 * Providers parse incoming JSON tolerantly and emit a `SchemaDriftEvent` whenever they encounter unknown event types, missing expected fields, or unexpected state transitions.
 * Drift is published on `SessionProvider.driftEvents()`, separate from `snapshots()`. The Diagnostics menu consumes it directly; `SessionHub` never sees it. Events name the unexpected field or event but never carry payload values.
 * The transport layer supports an on-demand **30-second live capture** (size-bounded, dropping the oldest events first; nothing is retained outside an explicit capture) that exports a sanitized `.jsonl` fixture on demand, plus a **Replay mode** that feeds any `.jsonl` fixture directly into providers for instant offline UI/FSM verification.
+
+### Click-to-Focus Routing
+`FocusRouter` first selects the exact spot, then activates the app, so a click still reaches the right app when the exact tab is gone or a permission is missing.
+* **Terminal tabs** are identified by TTY alone. Selecting one still takes a script per terminal, because each has its own scripting interface; `TerminalTab` holds them in a table with Ghostty (1.4 or later) as the only entry. Any other terminal is just activated, without a list of known ones. `GHOSTTY_SURFACE_ID` is no help, because Ghostty's scripting interface uses different IDs.
+* **Desktop apps** are opened like a click in the Dock, which also unhides them, switches Spaces, and reopens a closed main window. A deep link then opens the conversation, or a window hint picks the window through Accessibility.
+* **Apps that have quit:** a desktop app is launched again, a terminal is not. It can quit at any moment, so its script checks first, and the activation is tied to the running process.
 
 ---
 
@@ -130,7 +136,7 @@ LiteIsland/
 ├── Sources/
 │   ├── LiteIslandCore/         # Pure value models, HookContext, Provider protocol, SessionHub (~400 LOC)
 │   ├── LiteIslandTransport/    # Unix socket server, NDJSON framing, recorder/replayer (~400 LOC)
-│   ├── LiteIslandFocus/        # FocusRouter: NSRunningApplication, AXUIElement, osascript (~500 LOC)
+│   ├── LiteIslandFocus/        # FocusRouter: NSWorkspace, AXUIElement, osascript (~250 LOC)
 │   ├── LiteIslandProviders/    # Autonomous providers (each self-contained: FSM + Installer + Tailer)
 │   │   ├── Claude/
 │   │   ├── Codex/
@@ -144,6 +150,7 @@ LiteIsland/
 └── Tests/
     ├── LiteIslandCoreTests/
     ├── LiteIslandTransportTests/ # Framing, socket server, capture/replay, real bridge binary
+    ├── LiteIslandFocusTests/     # Command construction, routing order, fallbacks
     ├── LiteIslandChromeTests/    # Geometry, icon avoidance, edge push, collapse timing
     ├── LiteIslandUITests/        # Markdown, view model, PNG snapshots
     ├── LiteIslandTests/          # Fixture replay
