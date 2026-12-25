@@ -5,7 +5,7 @@
 LiteIsland follows **macOS 26+ Human Interface Guidelines (HIG)** with zero custom skinning gimmicks:
 
 * **Native Materials First:** Embrace **Liquid Glass** (`glassEffect`, `GlassEffectContainer`) on floating surfaces (Onboarding / Setup panel, controls) and true **Dark Aqua** seamlessly merging into the physical hardware notch for the island shell itself.
-* **Semantic Hierarchy:** Use Apple semantic foregrounds (`.primary`, `.secondary`, `.tertiary`) and system fills instead of hardcoded `Color.white.opacity(...)` magic values.
+* **Semantic Hierarchy:** Use Apple semantic foregrounds (`.primary`, `.secondary`, `.tertiary`) and system fills instead of hardcoded `Color.white.opacity(...)` magic values. Exception: prominent content on the black island is `Color.white`, because Dark Aqua's `.primary` is only about 85% white and looks gray there.
 * **Strict Concentric Geometry:** Every nested container obeys `innerRadius = outerRadius - padding` (using macOS 26 `ConcentricRectangle` where appropriate, or explicit geometric constants such as `22 pt` outer shell, `8 pt` inset, `14 pt` row highlight).
 * **Chromatic Restraint:** Default to calm, neutral monochrome states. Reserve color strictly for high-signal states (e.g., error/attention edge accent or permission ready checkmark) so the notch never competes with the user's editor.
 * **macOS 27 Polish:** Where running on macOS 27+, respect `@Environment(\.appearsActive)` on standard floating windows (like Setup & Status) so inactive windows dim naturally.
@@ -32,14 +32,14 @@ LiteIsland follows **macOS 26+ Human Interface Guidelines (HIG)** with zero cust
 ### Collapsed State (Idle & Active)
 * **No sessions:** Completely hidden.
 * **Only resting sessions:** Nothing beside the notch (a 4 pt lip on displays without one); a push still opens the list.
-* **Active sessions:** Compact monochrome indicator to the left of the notch: a dot with a subtle activity pulse for `.thinking`, then the active and total session counts as `2/4`. The render server must run the pulse: SwiftUI's repeating animations cost 6–13% CPU here.
+* **Active sessions:** Only the active and total session counts, as `2 / 4`, to the left of the notch: active in white, the rest muted. No activity dot or animation, since the count already appears only while a session is active.
 
 ### Expanded State (Inset Session List)
 * **Flat Inset List:** No nested card-inside-card boxes, no dashed dividers, no heavy borders.
 * **One Exchange Per Card:**
   * Header line: Agent icon/badge + project/workspace name + model label (muted) + phase chip (solid high-contrast chip when active; borderless muted chip when resting).
   * Body: Compact single-line user prompt + compact Markdown reply summary (plain-text links so clicks always route to `FocusRouter`).
-  * Resting rows render in `.secondary` hierarchy (including muted Markdown code blocks/tables) and brighten smoothly to `.primary` on hover.
+  * Resting rows render in `.secondary` hierarchy (including muted Markdown code blocks/tables) and brighten smoothly to white on hover.
 
 ---
 

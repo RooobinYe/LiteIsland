@@ -11,7 +11,6 @@ public final class IslandViewModel {
     }
 
     public var activeCount: Int { cards.count(where: \.phase.isActive) }
-    public var isThinking: Bool { cards.contains { $0.phase == .thinking } }
 
     /// Follows the hub until the calling task is cancelled.
     public func follow(_ hub: SessionHub) async {

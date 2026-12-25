@@ -9,11 +9,9 @@ struct IslandViewModelTests {
     func activity() {
         let mixed = IslandViewModel(cards: PreviewFixtures.mixed)
         #expect(mixed.activeCount == 2)
-        #expect(mixed.isThinking)
 
         let resting = IslandViewModel(cards: PreviewFixtures.error + PreviewFixtures.longMarkdown)
         #expect(resting.activeCount == 0)
-        #expect(!resting.isThinking)
     }
 
     @Test("follows the hub", .timeLimit(.minutes(1)))

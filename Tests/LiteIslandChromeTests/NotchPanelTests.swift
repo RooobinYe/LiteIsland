@@ -39,10 +39,10 @@ struct NotchPanelTests {
         #expect(panel.state.isExpanded)
     }
 
-    /// The notch spans 663.5...848.5; 36 points of content widen the island by 56 to the left.
+    /// The notch spans 663.5...848.5; 36 points of content widen the island by 64 to the left.
     @Test("opens exactly across the visible width of the collapsed island", arguments: [
         (0, 663, false), (0, 664, true), (0, 848, true), (0, 849, false),
-        (36, 607, false), (36, 608, true), (36, 848, true), (36, 849, false),
+        (36, 599, false), (36, 600, true), (36, 848, true), (36, 849, false),
     ] as [(CGFloat, CGFloat, Bool)])
     func triggerWidth(contentWidth: CGFloat, x: CGFloat, opens: Bool) {
         panel.state.collapsedWidth = contentWidth

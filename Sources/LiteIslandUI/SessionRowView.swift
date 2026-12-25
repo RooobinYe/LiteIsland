@@ -39,7 +39,7 @@ struct SessionRowContent: View {
             }
         }
         .font(.system(size: 12))
-        .foregroundStyle(isProminent ? Color.primary : Color.secondary)
+        .foregroundStyle(isProminent ? Color.white : Color.secondary)
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(IslandMetrics.rowPadding)
         .background(shape.fill(.quaternary).opacity(isHovered ? 1 : 0))
@@ -93,7 +93,7 @@ struct PhaseChip: View {
             .foregroundStyle(phase.isActive ? Color.black : Color.secondary)
             .padding(.horizontal, phase.isActive ? 7 : 0)
             .padding(.vertical, 2)
-            .background { if phase.isActive { Capsule().fill(Color.primary) } }
+            .background { if phase.isActive { Capsule().fill(Color.white) } }
             .fixedSize()
     }
 }

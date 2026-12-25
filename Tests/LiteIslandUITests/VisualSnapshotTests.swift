@@ -162,8 +162,7 @@ struct VisualSnapshotTests {
     private func save(_ view: some View, as name: String) throws {
         // A mid-gray desktop shows both the black shell and its rounded corners.
         let view = NSHostingView(rootView: view.background(Color(white: 0.55)))
-        // `ImageRenderer` cannot draw AppKit views such as the pulsing dot. A window that is never
-        // shown can, at the display's resolution.
+        // Unlike `ImageRenderer`, a window that is never shown draws AppKit-backed views as well.
         let window = NSWindow(contentRect: .zero, styleMask: .borderless, backing: .buffered, defer: true)
         window.isReleasedWhenClosed = false
         defer { window.close() }

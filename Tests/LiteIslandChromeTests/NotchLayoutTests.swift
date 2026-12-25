@@ -23,7 +23,7 @@ struct NotchLayoutTests {
     @Test("extends to the left of the notch only, away from menu bar icons")
     func contentBesideNotch() {
         let layout = NotchLayout.collapsed(on: notched, contentWidth: 35.3)
-        #expect(layout.size.width == 185 + CGFloat(56))
+        #expect(layout.size.width == 185 + CGFloat(64))
         #expect(layout.anchorX + layout.offsetX + layout.size.width / 2 == 848.5)
         #expect(layout.trailingShoulder == 0)
     }

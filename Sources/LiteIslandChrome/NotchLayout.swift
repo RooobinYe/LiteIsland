@@ -31,7 +31,7 @@ struct NotchLayout: Equatable, Sendable {
     static let collapsedCornerRadius: CGFloat = 12
     /// Bar padding that lines the collapsed content up with the row content below it.
     static let expandedBarPadding: CGFloat = 18
-    private static let collapsedBarPadding: CGFloat = 10
+    private static let collapsedBarPadding: CGFloat = 14
     private static let expandedWidth: CGFloat = 580
     private static let expandedShoulder: CGFloat = 14
     private static let collapsedShoulder: CGFloat = 4

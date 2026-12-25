@@ -1,10 +1,9 @@
 import LiteIslandCore
 import SwiftUI
 
-/// Activity dot and "active/total" session count. Empty while no session is active.
+/// "active / total" session count. Empty while no session is active.
 public struct CollapsedNotchView: View {
     private let viewModel: IslandViewModel
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     public init(viewModel: IslandViewModel) {
         self.viewModel = viewModel
@@ -14,13 +13,18 @@ public struct CollapsedNotchView: View {
         let active = viewModel.activeCount
         let total = viewModel.cards.count
         if active > 0 {
-            HStack(spacing: 6) {
-                PulsingDot(isPulsing: viewModel.isThinking && !reduceMotion)
-                Text("\(active)\(Text("/\(total)").foregroundStyle(.secondary))")
-                    .font(.system(size: 12, weight: .semibold))
-                    .monospacedDigit()
+            // Set tight, the slash runs into the digits at this size.
+            HStack(spacing: 2.5) {
+                Text("\(active)")
+                    .fontWeight(.semibold)
+                    .foregroundStyle(Color.white)
+                Text("/")
+                Text("\(total)")
+                    .fontWeight(.medium)
             }
-            .foregroundStyle(.primary)
+            .font(.system(size: 13))
+            .monospacedDigit()
+            .foregroundStyle(Color.secondary)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("\(active) of \(total) sessions active")
         }
