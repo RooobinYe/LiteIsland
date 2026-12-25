@@ -14,16 +14,16 @@ struct LiteIslandApp: App {
 
 private struct MenuContent: View {
     let coordinator: IslandCoordinator
-    @State private var launchesAtLogin = SMAppService.mainApp.status == .enabled
+    @State private var loginItem = SMAppService.mainApp.status
 
     var body: some View {
         Button("Setup & Status…") { coordinator.showSetup() }
-        Toggle("Launch at Login", isOn: $launchesAtLogin)
+        Toggle("Launch at Login", isOn: Binding { loginItem == .enabled } set: { setLaunchesAtLogin($0) })
             // Only an app bundle can be a login item.
             .disabled(Bundle.main.bundleIdentifier == nil)
-            .onChange(of: launchesAtLogin) { _, launches in
-                try? launches ? SMAppService.mainApp.register() : SMAppService.mainApp.unregister()
-                launchesAtLogin = SMAppService.mainApp.status == .enabled
+            // The user can change it in System Settings as well, so it is read whenever the menu opens.
+            .onReceive(NotificationCenter.default.publisher(for: NSMenu.didBeginTrackingNotification)) { _ in
+                loginItem = SMAppService.mainApp.status
             }
         Button(coordinator.isCapturing ? "Capturing Live Events…" : "Capture 30s of Live Events") {
             Task { await coordinator.captureEvents() }
@@ -31,6 +31,23 @@ private struct MenuContent: View {
         .disabled(!coordinator.canCapture)
         Divider()
         Button("Quit LiteIsland") { NSApplication.shared.terminate(nil) }
+    }
+
+    private func setLaunchesAtLogin(_ launches: Bool) {
+        var failure: (any Error)?
+        do {
+            try launches ? SMAppService.mainApp.register() : SMAppService.mainApp.unregister()
+        } catch {
+            failure = error
+        }
+        loginItem = SMAppService.mainApp.status
+        if launches, loginItem == .requiresApproval {
+            // Turned off in System Settings, which is also the only place to turn it on again.
+            SMAppService.openSystemSettingsLoginItems()
+        } else if let failure {
+            NSApplication.shared.activate()
+            NSApplication.shared.presentError(failure)
+        }
     }
 }
 

@@ -103,9 +103,10 @@ final class IslandCoordinator {
 
     private func listen(with router: EventRouter) async {
         let transport = HookTransport(router: router)
-        self.transport = transport
         do {
             try await transport.start()
+            // Without a running transport there is nothing to capture.
+            self.transport = transport
         } catch {
             Self.logger.error("Cannot receive hook events: \(String(describing: error), privacy: .public)")
         }

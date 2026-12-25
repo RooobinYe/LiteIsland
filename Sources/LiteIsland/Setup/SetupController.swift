@@ -43,7 +43,7 @@ final class SetupController: NSObject, NSWindowDelegate {
             watcher = Task { [weak self] in
                 while !Task.isCancelled, let self {
                     refresh()
-                    try? await Task.sleep(for: permissionInProgress == nil ? .seconds(1) : .milliseconds(250))
+                    try? await Task.sleep(for: model.permissionInProgress == nil ? .seconds(1) : .milliseconds(250))
                 }
             }
         }
@@ -89,12 +89,8 @@ final class SetupController: NSObject, NSWindowDelegate {
 
     // MARK: - Permissions
 
-    private var permissionInProgress: SetupPermission? {
-        SetupPermission.allCases.first { model.state(of: $0) == .inProgress }
-    }
-
     private func allow(_ permission: SetupPermission) {
-        if permissionInProgress != permission { leaveSettings(returning: false) }
+        if model.permissionInProgress != permission { leaveSettings(returning: false) }
         model.permissions[permission] = .inProgress
         hasSeenSettings = false
         let pane = switch permission {
@@ -115,7 +111,7 @@ final class SetupController: NSObject, NSWindowDelegate {
 
     /// Gives up on the permission in progress. Its real state follows with the next refresh.
     private func leaveSettings(returning: Bool = true) {
-        if let permissionInProgress { model.permissions[permissionInProgress] = .needed }
+        if let permission = model.permissionInProgress { model.permissions[permission] = .needed }
         guidePanel.hide()
         if returning { show() }
     }
@@ -131,7 +127,7 @@ final class SetupController: NSObject, NSWindowDelegate {
                 isChecking = false
             }
         }
-        if permissionInProgress != nil {
+        if model.permissionInProgress != nil {
             if SettingsWindows.isRunning {
                 hasSeenSettings = true
             } else if hasSeenSettings {
@@ -143,11 +139,7 @@ final class SetupController: NSObject, NSWindowDelegate {
     }
 
     private func update(_ permission: SetupPermission, to state: PermissionState) {
-        let wasInProgress = model.state(of: permission) == .inProgress
-        // Until it is granted, the permission in progress stays with System Settings.
-        if wasInProgress, state != .granted { return }
-        if model.permissions[permission] != state { model.permissions[permission] = state }
-        guard wasInProgress else { return }
+        guard model.update(permission, to: state) else { return }
         guidePanel.hide()
         show()
         guard model.isFullyPermitted else { return }
@@ -168,14 +160,14 @@ final class SetupController: NSObject, NSWindowDelegate {
     }
 
     private func updateGuide() {
-        guard permissionInProgress != nil, let settings = SettingsWindows.frontmost(),
+        guard model.permissionInProgress != nil, let settings = SettingsWindows.frontmost(),
               let guide = currentGuide(for: settings)
         else { return guidePanel.hide() }
         guidePanel.show(guide, beside: settings)
     }
 
     private func currentGuide(for settings: SettingsWindows) -> PermissionGuide? {
-        switch permissionInProgress {
+        switch model.permissionInProgress {
         case .automation:
             return PermissionGuide(title: model.name(of: .automation), steps: [
                 .init("Click **Allow** in the macOS prompt"),

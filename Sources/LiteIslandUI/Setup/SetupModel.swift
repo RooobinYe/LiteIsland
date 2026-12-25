@@ -58,6 +58,23 @@ public final class SetupModel {
         permissions[permission] ?? .needed
     }
 
+    /// The permission that the user is busy with in System Settings.
+    public var permissionInProgress: SetupPermission? {
+        SetupPermission.allCases.first { state(of: $0) == .inProgress }
+    }
+
+    /// Takes over the state that macOS reports.
+    ///
+    /// The permission in progress stays with System Settings until it is granted, or until it can
+    /// no longer be requested.
+    /// - Returns: Whether this ended the permission in progress.
+    public func update(_ permission: SetupPermission, to state: PermissionState) -> Bool {
+        let wasInProgress = permission == permissionInProgress
+        if wasInProgress, state == .needed { return false }
+        if permissions[permission] != state { permissions[permission] = state }
+        return wasInProgress
+    }
+
     public var isFullyPermitted: Bool {
         SetupPermission.allCases.allSatisfy { state(of: $0) == .granted }
     }
