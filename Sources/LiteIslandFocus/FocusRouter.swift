@@ -23,15 +23,14 @@ public struct FocusRouter: Sendable {
             if deepLink == nil, let windowHint {
                 await system.raiseWindow(bundleIdentifier, windowHint)
             }
-            guard await system.activate(bundleIdentifier) else { return false }
+            guard await system.launch(bundleIdentifier) else { return false }
             if let deepLink { await system.open(deepLink, bundleIdentifier) }
             return true
         case let .terminal(bundleIdentifier, tty):
-            // Launching a terminal that has quit would only present an unrelated new window.
-            guard system.isRunning(bundleIdentifier) else { return false }
             if let selectTab = TerminalTab.select(tty: tty, in: bundleIdentifier) {
                 _ = await system.run(selectTab)
             }
+            // Launching a terminal that has quit would only present an unrelated new window.
             return await system.activate(bundleIdentifier)
         }
     }

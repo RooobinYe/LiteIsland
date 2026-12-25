@@ -112,8 +112,8 @@ To prevent recorded test fixtures from going stale when upstream agents update:
 ### Click-to-Focus Routing
 `FocusRouter` first selects the exact spot, then activates the app, so a click still reaches the right app when the exact tab is gone or a permission is missing.
 * **Terminal tabs** are identified by TTY alone. Selecting one still takes a script per terminal, because each has its own scripting interface; `TerminalTab` holds them in a table with Ghostty (1.4 or later) as the only entry. Any other terminal is just activated, without a list of known ones. `GHOSTTY_SURFACE_ID` is no help, because Ghostty's scripting interface uses different IDs.
-* **Desktop apps** are activated like a click in the Dock, which also unhides them, switches Spaces, and reopens a closed main window. A deep link then opens the conversation, or a window hint picks the window through Accessibility.
-* A terminal that has quit is not launched again; a desktop app is.
+* **Desktop apps** are opened like a click in the Dock, which also unhides them, switches Spaces, and reopens a closed main window. A deep link then opens the conversation, or a window hint picks the window through Accessibility.
+* **Apps that have quit:** a desktop app is launched again, a terminal is not. It can quit at any moment, so its script checks first, and the activation is tied to the running process.
 
 ---
 

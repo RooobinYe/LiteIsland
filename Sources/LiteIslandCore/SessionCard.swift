@@ -53,7 +53,7 @@ public struct SessionExchange: Codable, Sendable, Hashable {
 }
 
 /// Deterministic jump target captured at hook/event time rather than guessed on click.
-public enum FocusTarget: Codable, Sendable, Hashable {
+public enum FocusTarget: Sendable, Hashable {
     /// - Parameters:
     ///   - windowHint: Text that the title of the right window contains.
     ///   - deepLink: Opens the exact conversation, which makes a window hint unnecessary.
@@ -63,7 +63,7 @@ public enum FocusTarget: Codable, Sendable, Hashable {
 }
 
 /// Immutable display projection emitted by an autonomous provider.
-public struct SessionCard: Identifiable, Codable, Sendable, Hashable {
+public struct SessionCard: Identifiable, Sendable, Hashable {
     public let id: String
     public let agent: AgentKind
     public var title: String

@@ -4,7 +4,8 @@ import Foundation
 ///
 /// Everything but the ID is fixed at compile time, and the ID cannot contain anything that has a
 /// meaning in a URL. Session data can therefore never turn a click into some other action.
-public struct DeepLink: Codable, Sendable, Hashable {
+/// Deliberately not `Decodable`, which would bypass both.
+public struct DeepLink: Sendable, Hashable {
     public let url: URL
 
     /// - Returns: `nil` if `id` is not a plain identifier.

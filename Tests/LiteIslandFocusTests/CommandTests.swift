@@ -19,10 +19,10 @@ struct CommandTests {
 
     /// Runs the real `osascript`, but no script that talks to another app.
     @Test("a script receives dynamic values unchanged", arguments: trickyValues)
-    func scriptArgument(value: String) async {
+    func scriptArgument(value: String) throws {
         let script = Command.appleScript("on run argv\nreturn item 1 of argv\nend run", arguments: [value])
         #expect(script.arguments.last == value)
-        #expect(await script.run() == value + "\n")
+        #expect(try output(of: script) == value + "\n")
     }
 
     @Test("a tab script only ever differs in its last argument", arguments: trickyValues)
@@ -33,22 +33,38 @@ struct CommandTests {
             #expect(command.arguments.dropLast() == other.arguments.dropLast())
             #expect(command.arguments.last == value)
             // A typo here would silently turn every exact jump into a plain activation.
-            #expect(command.arguments[1].contains(#"application id "\#(app)""#))
+            #expect(command.arguments[1].contains(#"tell application id "\#(app)""#))
+            #expect(command.arguments[1].contains(#"if application id "\#(app)" is not running then error"#))
         }
     }
 
-    @Test("a failing or missing program has no output")
-    func failure() async {
-        #expect(await Command(executable: "/usr/bin/false", arguments: []).run() == nil)
-        #expect(await Command(executable: "/nonexistent", arguments: []).run() == nil)
-        #expect(await Command.appleScript("error \"No such tab\"", arguments: []).run() == nil)
+    @Test("a succeeding program succeeds")
+    func success() async {
+        #expect(await Command(executable: "/usr/bin/true", arguments: []).run())
     }
 
-    @Test("a hanging program is stopped")
+    @Test("a failing or missing program does not succeed")
+    func failure() async {
+        #expect(await Command(executable: "/usr/bin/false", arguments: []).run() == false)
+        #expect(await Command(executable: "/nonexistent", arguments: []).run() == false)
+        #expect(await Command.appleScript("error \"No such tab\"", arguments: []).run() == false)
+    }
+
+    @Test("a hanging program is stopped, even if it ignores requests to quit", .timeLimit(.minutes(1)))
     func timeout() async {
+        let command = Command(executable: "/bin/bash", arguments: ["-c", "trap '' TERM; sleep 3; exit 0"])
         let start = ContinuousClock.now
-        let output = await Command(executable: "/bin/sleep", arguments: ["30"]).run(timeout: .milliseconds(100))
-        #expect(output == nil)
-        #expect(.now - start < .seconds(5))
+        #expect(await command.run(timeout: .milliseconds(200)) == false)
+        #expect(.now - start < .seconds(2))
+    }
+
+    private func output(of command: Command) throws -> String {
+        let process = Process()
+        let output = Pipe()
+        process.executableURL = URL(filePath: command.executable)
+        process.arguments = command.arguments
+        process.standardOutput = output
+        try process.run()
+        return String(decoding: try output.fileHandleForReading.readToEnd() ?? Data(), as: UTF8.self)
     }
 }

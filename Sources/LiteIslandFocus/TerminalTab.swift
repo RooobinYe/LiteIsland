@@ -9,13 +9,15 @@ enum TerminalTab {
         scripts[app].map { .appleScript($0, arguments: [tty]) }
     }
 
-    /// Scripts by bundle identifier. A script's variable must not be called `tty`, which would
+    /// Scripts by bundle identifier. `tell` would launch a terminal that has quit, so every script
+    /// has to check first. A script's variable must not be called `tty`, which would
     /// refer to the property of the same name.
     static let scripts: [String: StaticString] = [
         // The `tty` property was added in Ghostty 1.4.
         "com.mitchellh.ghostty": """
             on run argv
                 set targetTTY to item 1 of argv
+                if application id "com.mitchellh.ghostty" is not running then error "Not running"
                 tell application id "com.mitchellh.ghostty"
                     focus (first terminal whose tty is targetTTY)
                 end tell

@@ -1,3 +1,4 @@
+import AppKit
 import LiteIslandCore
 import os
 import Testing
@@ -8,6 +9,7 @@ private final class SystemRecorder: Sendable {
     enum Step: Equatable {
         case run(Command)
         case raiseWindow(app: String, title: String)
+        case launch(String)
         case activate(String)
         case open(String, app: String)
     }
@@ -17,14 +19,14 @@ private final class SystemRecorder: Sendable {
 
     func system(
         running: Set<String> = [],
-        output: @escaping @Sendable (Command) -> String? = { _ in "" }
+        scriptSucceeds: Bool = true
     ) -> FocusSystem {
         let record: @Sendable (Step) -> Void = { step in self.recorded.withLock { $0.append(step) } }
         return FocusSystem(
-            run: { record(.run($0)); return output($0) },
-            isRunning: { running.contains($0) },
+            run: { record(.run($0)); return scriptSucceeds },
             raiseWindow: { record(.raiseWindow(app: $0, title: $1)) },
-            activate: { record(.activate($0)); return true },
+            launch: { record(.launch($0)); return true },
+            activate: { record(.activate($0)); return running.contains($0) },
             open: { record(.open($0.url.absoluteString, app: $1)) }
         )
     }
@@ -46,7 +48,7 @@ struct FocusRouterTests {
     @Test("still activates the terminal when the tab cannot be selected")
     func closedTab() async {
         let router = FocusRouter(
-            system: recorder.system(running: [ghostty], output: { _ in nil })
+            system: recorder.system(running: [ghostty], scriptSucceeds: false)
         )
         #expect(await router.focus(.terminal(bundleIdentifier: ghostty, tty: "/dev/ttys003")))
         #expect(recorder.steps.last == .activate(ghostty))
@@ -59,18 +61,29 @@ struct FocusRouterTests {
         #expect(recorder.steps == [.activate("other.terminal")])
     }
 
-    @Test("does not launch a terminal that has quit")
+    @Test("does not launch a terminal that has quit, even while its script was running")
     func quitTerminal() async {
         let router = FocusRouter(system: recorder.system())
         #expect(await !router.focus(.terminal(bundleIdentifier: ghostty, tty: "/dev/ttys003")))
-        #expect(recorder.steps.isEmpty)
+        #expect(recorder.steps.last == .activate(ghostty))
+    }
+
+    /// Uses an app that ships with macOS and that nobody keeps open while running tests.
+    @Test("really leaves an app alone that is not running", .enabled(if: !isChessRunning))
+    func notRunning() async {
+        #expect(await !FocusSystem.live.activate("com.apple.Chess"))
+        #expect(!Self.isChessRunning)
+    }
+
+    private static var isChessRunning: Bool {
+        !NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.Chess").isEmpty
     }
 
     @Test("raises the hinted window of a desktop app first")
     func windowHint() async {
         let router = FocusRouter(system: recorder.system())
         await router.focus(.desktopApp(bundleIdentifier: "app", windowHint: "LiteIsland"))
-        #expect(recorder.steps == [.raiseWindow(app: "app", title: "LiteIsland"), .activate("app")])
+        #expect(recorder.steps == [.raiseWindow(app: "app", title: "LiteIsland"), .launch("app")])
     }
 
     @Test("opens an exact conversation in the app it belongs to")
@@ -78,6 +91,6 @@ struct FocusRouterTests {
         let router = FocusRouter(system: recorder.system())
         let link = try #require(DeepLink(prefix: "codex://threads/", id: "019b-4f"))
         await router.focus(.desktopApp(bundleIdentifier: "app", windowHint: "LiteIsland", deepLink: link))
-        #expect(recorder.steps == [.activate("app"), .open("codex://threads/019b-4f", app: "app")])
+        #expect(recorder.steps == [.launch("app"), .open("codex://threads/019b-4f", app: "app")])
     }
 }
