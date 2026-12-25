@@ -19,7 +19,7 @@ LiteIsland deliberately supports **only 4 agent ecosystems**, each treated as a 
 | :--- | :--- | :--- |
 | **Claude** | Claude Code CLI + Claude Desktop (**Code tab only**) | Official Claude hooks (installed as a plugin, not mutating global `settings.json`) + read-only tail window |
 | **Codex** | Codex CLI + Codex Desktop | Official Codex hooks (hooks own lifecycle; zero discovery polling) + read-only tail window |
-| **Antigravity** | Antigravity IDE + `agy` CLI | Official Antigravity hooks + app bundle activation |
+| **Antigravity** | Antigravity IDE + `agy` CLI | Official Antigravity hooks (installed as a plugin) + read-only tail window + app bundle activation |
 | **Pi** | Pi Coding Agent | Native `pi-liteisland/` TypeScript extension over local Unix socket |
 
 ### Per-Agent Behavioral Contracts (Hard-Won Edge Cases)

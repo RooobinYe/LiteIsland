@@ -15,7 +15,7 @@ This document defines what LiteIsland actually protects against—and just as im
 
 ## 2. Assets & Real Threats (What We DO Care About)
 
-### Asset A — User's Agent Configurations (`~/.claude/`, `~/.codex/`, `~/.antigravity/`, `~/.pi/`)
+### Asset A — User's Agent Configurations (`~/.claude/`, `~/.codex/`, `~/.gemini/config/`, `~/.pi/`)
 * **Threat:** A buggy installer corrupting or truncating the user's existing JSON/TOML settings.
 * **Mitigation:**
   * Prefer self-contained plugin/extension directories (`pi-liteisland/`, Claude plugin directory) over mutating shared user settings files.

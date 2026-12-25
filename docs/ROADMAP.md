@@ -113,7 +113,12 @@ The first sub-milestone also adds a **Schema Drift** item to the menu, fed by `S
 The **Known inputs** below were learned from `CodeIsland` and from inspecting live processes. Confirm them against fixtures recorded with the M1 capture before relying on them.
 
 ### M5.1 — `AntigravityProvider`
-- Known inputs: stdin has no event name (pass `--event`), no `session_id` (use `conversationId`), and no `cwd`; `context.cwd` may be `/`, so find another title source. `Stop` carries `fullyIdle: false` while background work runs. A hook entry in the wrong JSON shape is ignored silently.
+- Confirmed inputs (Antigravity 2.43.1; fixtures recorded from its engine with a mock model):
+  - Antigravity loads `~/.gemini/config/plugins/<name>/` as a plugin by itself, with the next message even in open conversations, and runs its hooks inside that folder. The shared `~/.gemini/config/hooks.json` stays untouched. `PreInvocation` and `Stop` take a plain list of handlers; any other shape is ignored silently.
+  - The payload has `conversationId`, `lastUserInput`, `modelName`, `cwd`, and `workspacePaths`, but no reply. The transcript already has it when `Stop` fires.
+  - `Stop` carries `fullyIdle: false` while a command, timer, or subagent runs in the background, whose end wakes the agent up again. A subagent is a conversation of its own whose `rootConversationId` names the visible one.
+  - No hook fires while Antigravity waits for an approval or an answer, so a card is never `.waiting`. None fires for an interrupted turn either, although the documentation promises `USER_CANCELED`: its card stays `.thinking` until the next prompt or the silence limit.
+  - One `language_server` runs all conversations. After a restart, it resumes unfinished turns by itself. No link opens an existing conversation, so a click only activates the app.
 - Hook installer (explicitly **omitting `PreToolUse`**, cleaning legacy entries if any) + clean uninstaller.
 - Preserve `.thinking` across long reasoning stretches and turn transitions.
 - Keep `.thinking` on `Stop` while background tasks/subagents remain active.
