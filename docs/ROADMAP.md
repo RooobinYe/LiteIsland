@@ -69,9 +69,9 @@ This roadmap is structured as **vertical, independently verifiable milestones** 
 
 **Scope:**
 - Implement `FocusRouter`:
-  - `.desktopApp(bundleIdentifier, windowHint)`: activate via `NSRunningApplication` and refine window selection via `AXUIElement` when `windowHint` is present (never triggering Screen Recording).
+  - `.desktopApp(bundleIdentifier, windowHint)`: activate via `NSWorkspace` and refine window selection via `AXUIElement` when `windowHint` is present (never triggering Screen Recording).
   - Exact desktop conversations: extend the desktop target with a provider-built deep link (validated ID, fixed scheme), falling back to plain activation.
-  - `.terminal(TerminalRoute)`: prioritize Ghostty tab/surface, tmux pane switching, and Terminal/iTerm fallback.
+  - `.terminal(bundleIdentifier, tty)`: select the tab/split by TTY where the terminal supports it (currently Ghostty), and only activate any other terminal.
   - Out-of-process `/usr/bin/osascript` runner off the main thread with `<= 5 s` timeout and **strict `argv` parameter passing** (`on run argv ...`), zero string interpolation into AppleScript or `/bin/sh`.
 - Wire card clicks in `LiteIsland` to `FocusRouter`.
 

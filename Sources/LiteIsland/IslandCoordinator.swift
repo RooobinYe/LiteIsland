@@ -1,6 +1,7 @@
 import Foundation
 import LiteIslandChrome
 import LiteIslandCore
+import LiteIslandFocus
 import LiteIslandTransport
 import LiteIslandUI
 import Observation
@@ -13,6 +14,7 @@ final class IslandCoordinator {
 
     private let hub = SessionHub()
     private let viewModel = IslandViewModel()
+    private let focusRouter = FocusRouter()
     private var notch: NotchPanelController<CollapsedNotchView, ExpandedSessionListView>?
     private var transport: HookTransport?
 
@@ -36,8 +38,7 @@ final class IslandCoordinator {
         let notch = NotchPanelController { [viewModel] in
             CollapsedNotchView(viewModel: viewModel)
         } expandedContent: { [viewModel, weak self] in
-            // Jumping to the session arrives with M3; a click only closes the island for now.
-            ExpandedSessionListView(viewModel: viewModel) { _ in self?.notch?.collapse() }
+            ExpandedSessionListView(viewModel: viewModel) { card in self?.open(card) }
         }
         self.notch = notch
 
@@ -45,6 +46,17 @@ final class IslandCoordinator {
         Task { [viewModel] in
             for await hasSessions in Observations({ !viewModel.cards.isEmpty }) {
                 notch.isPresented = hasSessions
+            }
+        }
+    }
+
+    private func open(_ card: SessionCard) {
+        // Collapsing returns key focus to the previous app, so it has to come before the jump.
+        notch?.collapse()
+        guard let target = card.focusTarget else { return }
+        Task { [focusRouter] in
+            if await !focusRouter.focus(target) {
+                Self.logger.error("Cannot find the app of a \(card.agent.rawValue, privacy: .public) session")
             }
         }
     }

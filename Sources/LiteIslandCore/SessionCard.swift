@@ -53,39 +53,17 @@ public struct SessionExchange: Codable, Sendable, Hashable {
 }
 
 /// Deterministic jump target captured at hook/event time rather than guessed on click.
-public enum FocusTarget: Codable, Sendable, Hashable {
-    case desktopApp(bundleIdentifier: String, windowHint: String? = nil)
-    case terminal(TerminalRoute)
-}
-
-/// See `HookContext` for the meaning of each field.
-public struct TerminalRoute: Codable, Sendable, Hashable {
-    public var program: String?
-    public var bundleIdentifier: String?
-    public var tty: String?
-    public var tmuxPane: String?
-    public var tmuxSocket: String?
-    public var ghosttySurfaceID: String?
-
-    public init(
-        program: String? = nil,
-        bundleIdentifier: String? = nil,
-        tty: String? = nil,
-        tmuxPane: String? = nil,
-        tmuxSocket: String? = nil,
-        ghosttySurfaceID: String? = nil
-    ) {
-        self.program = program
-        self.bundleIdentifier = bundleIdentifier
-        self.tty = tty
-        self.tmuxPane = tmuxPane
-        self.tmuxSocket = tmuxSocket
-        self.ghosttySurfaceID = ghosttySurfaceID
-    }
+public enum FocusTarget: Sendable, Hashable {
+    /// - Parameters:
+    ///   - windowHint: Text that the title of the right window contains.
+    ///   - deepLink: Opens the exact conversation, which makes a window hint unnecessary.
+    case desktopApp(bundleIdentifier: String, windowHint: String? = nil, deepLink: DeepLink? = nil)
+    /// The TTY identifies the tab or split within the terminal.
+    case terminal(bundleIdentifier: String, tty: String)
 }
 
 /// Immutable display projection emitted by an autonomous provider.
-public struct SessionCard: Identifiable, Codable, Sendable, Hashable {
+public struct SessionCard: Identifiable, Sendable, Hashable {
     public let id: String
     public let agent: AgentKind
     public var title: String

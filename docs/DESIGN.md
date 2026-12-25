@@ -62,7 +62,7 @@ Inspired by OpenAI **Skydive** on macOS, LiteIsland replaces a traditional multi
 2. **Step 2 — System Permission (Accessibility)**
    * Single clean card explaining why **Accessibility** is needed (*"Lets LiteIsland focus the exact terminal tab or app window when you click a card."*).
    * Subtle miniature toggle visual + **Open Accessibility Settings** button (deep-links to `x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility`).
-   * Quiet footnote noting that macOS may ask once for **Automation** permission the first time you jump to a terminal app (like Ghostty or Terminal)—and explicitly reassuring the user that **Screen Recording is never requested**.
+   * Quiet footnote noting that macOS may ask once for **Automation** permission the first time you jump to a terminal app (like Ghostty)—and explicitly reassuring the user that **Screen Recording is never requested**.
    * Auto-advances once granted (with a subtle "Skip for now" escape hatch).
 
 3. **Step 3 — Connect Your 4 Agents & Try It Live**

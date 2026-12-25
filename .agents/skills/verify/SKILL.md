@@ -25,7 +25,7 @@ This checks:
    - Rapid sequential invocations (all delivered, in order).
    - A caller that never closes stdin (must exit `0` through the 250 ms safety net).
 3. **Architecture & Security Boundaries**:
-   - No agent-specific code inside `LiteIslandCore`, `LiteIslandTransport`, `LiteIslandBridge`, `LiteIslandChrome`, or `LiteIslandUI`.
+   - No agent-specific code inside `LiteIslandCore`, `LiteIslandTransport`, `LiteIslandBridge`, `LiteIslandFocus`, `LiteIslandChrome`, or `LiteIslandUI`.
    - No Screen Recording / forbidden TCC APIs.
    - No string-interpolated `osascript` or `/bin/sh -c` calls.
 
