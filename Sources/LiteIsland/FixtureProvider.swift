@@ -32,16 +32,18 @@ actor FixtureProvider: SessionProvider {
         let id = "\(agent.rawValue)-\(payload.id)"
         switch envelope.eventName {
         case "card":
+            let phase = payload.phase ?? .thinking
             cards[id] = SessionCard(
                 id: id,
                 agent: agent,
                 title: payload.title ?? "Untitled",
                 modelLabel: payload.model,
-                phase: payload.phase ?? .thinking,
+                phase: phase,
                 exchange: SessionExchange(prompt: payload.prompt, replySummary: payload.reply),
                 focusTarget: envelope.context?.defaultFocusTarget,
                 // The recording is old, and resting cards expire.
-                updatedAt: .now
+                updatedAt: .now,
+                finishedAt: phase.isActive ? nil : .now
             )
         case "end":
             cards[id] = nil

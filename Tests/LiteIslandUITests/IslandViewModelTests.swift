@@ -1,3 +1,4 @@
+import Foundation
 import LiteIslandCore
 import Testing
 @testable import LiteIslandUI
@@ -35,5 +36,41 @@ struct IslandViewModelTests {
         while viewModel.cards != cards { await Task.yield() }
         await hub.update(agent: cards[0].agent, cards: [])
         while !viewModel.cards.isEmpty { await Task.yield() }
+    }
+
+    @Test("reports each finished turn once, but no interrupted one", .timeLimit(.minutes(1)))
+    func finishedTurns() async {
+        let hub = SessionHub()
+        let viewModel = IslandViewModel()
+        var finished: [SessionCard] = []
+        let following = Task { await viewModel.follow(hub.stream()) { finished.append($0) } }
+        defer { following.cancel() }
+        func update(_ phase: SessionPhase, reply: String, finishedAt: Date? = nil) async -> SessionCard {
+            let card = SessionCard(
+                id: "a", agent: AgentKind.allCases[0], title: "", phase: phase,
+                exchange: SessionExchange(replySummary: reply), finishedAt: finishedAt
+            )
+            await hub.update(agent: card.agent, cards: [card])
+            while viewModel.cards != [card] { await Task.yield() }
+            return card
+        }
+
+        _ = await update(.thinking, reply: "1")
+        let first = await update(.done, reply: "2", finishedAt: Date(timeIntervalSince1970: 1))
+        #expect(finished == [first])
+        viewModel.notice = first
+        #expect(viewModel.isNoticeCurrent)
+        // The rest of the reply arrives later. It belongs into the same notice.
+        let completed = await update(.done, reply: "3", finishedAt: Date(timeIntervalSince1970: 1))
+        #expect(finished.count == 1)
+        #expect(viewModel.notice == completed)
+
+        _ = await update(.thinking, reply: "4")
+        #expect(!viewModel.isNoticeCurrent)
+        #expect(viewModel.notice == completed)
+        _ = await update(.done, reply: "interrupted")
+        #expect(finished.count == 1)
+        let failed = await update(.error, reply: "5", finishedAt: Date(timeIntervalSince1970: 2))
+        #expect(finished == [first, failed])
     }
 }

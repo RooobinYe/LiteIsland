@@ -118,6 +118,18 @@ struct ClaudeSessionTests {
         #expect(ClaudeSession(startingWith: stop)?.phase == phase)
     }
 
+    @Test("only a turn that ended by itself counts as finished", arguments: [
+        (.stop, true), (.failure, true), (.interrupt, false),
+    ] as [(ClaudeHook, Bool)])
+    func finished(hook: ClaudeHook, counts: Bool) throws {
+        var session = try #require(ClaudeSession(startingWith: event(.prompt, at: 1)))
+        session.apply(try event(.stop, at: 2))
+        session.apply(try event(.prompt, at: 3))
+        #expect(session.card.finishedAt == nil)
+        session.apply(try event(hook, at: 4))
+        #expect(session.card.finishedAt == (counts ? Date(timeIntervalSince1970: 4) : nil))
+    }
+
     @Test("a card keeps its place while its agent works")
     func stableOrder() throws {
         var session = try #require(ClaudeSession(startingWith: event(.prompt, at: 1)))

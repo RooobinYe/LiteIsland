@@ -6,7 +6,7 @@
 
 It does exactly two things well:
 
-1. **Ambient Visibility** — Shows what your active AI agents are doing right now (thinking, waiting, or finished) directly from the MacBook notch, displaying **one exchange per card** (last prompt + latest reply summary).
+1. **Ambient Visibility** — Shows what your active AI agents are doing right now (thinking, waiting, or finished) directly from the MacBook notch, displaying **one exchange per card** (last prompt + latest reply summary). When a session finishes, the island opens for a moment to show its reply.
 2. **One-Click Return** — Clicking any card immediately brings focus to the exact desktop window or terminal tab (e.g., Ghostty tab, Codex Desktop thread, Antigravity window, Claude Desktop window).
 
 ---

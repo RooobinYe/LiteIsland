@@ -7,6 +7,8 @@ enum IslandMetrics {
     static let listInset: CGFloat = 8
     static let rowCornerRadius: CGFloat = 14
     static let rowPadding: CGFloat = 10
+    /// The only text size in the island. Weight and brightness alone set its parts apart.
+    static let textSize: CGFloat = 13
 }
 
 /// Flat inset list of all sessions. Unbounded in height: scrolling is up to the container.
@@ -26,5 +28,23 @@ public struct ExpandedSessionListView: View {
             }
         }
         .padding([.horizontal, .bottom], IslandMetrics.listInset)
+    }
+}
+
+/// The session that has just finished, with more of its reply than the list shows.
+public struct FinishedSessionView: View {
+    private let viewModel: IslandViewModel
+    private let onSelect: (SessionCard) -> Void
+
+    public init(viewModel: IslandViewModel, onSelect: @escaping (SessionCard) -> Void) {
+        self.viewModel = viewModel
+        self.onSelect = onSelect
+    }
+
+    public var body: some View {
+        if let card = viewModel.notice {
+            SessionRowView(card: card, showsFullReply: true) { onSelect(card) }
+                .padding([.horizontal, .bottom], IslandMetrics.listInset)
+        }
     }
 }

@@ -38,9 +38,18 @@ LiteIsland follows **macOS 26+ Human Interface Guidelines (HIG)** with zero cust
 * **Resting sessions** leave the list after 30 minutes and return with their next activity.
 * **Flat Inset List:** No nested card-inside-card boxes, no dashed dividers, no heavy borders.
 * **One Exchange Per Card:**
-  * Header line: Agent icon/badge + project/workspace name + model label (muted) + phase chip (solid high-contrast chip when active; borderless muted chip when resting).
-  * Body: Compact single-line user prompt + compact Markdown reply summary (plain-text links so clicks always route to `FocusRouter`).
-  * Resting rows render in `.secondary` hierarchy (including muted Markdown code blocks/tables) and brighten smoothly to white on hover.
+  * The agent's logo stands in a column of its own, in its official color, so that all text shares one left edge. An SF Symbol stands in until an agent has a provider.
+  * Header line: project name + model label (muted) + phase, as plain text.
+  * Body: the user's prompt on a single line (muted) behind an orange `>`, as on a command line, then at most **2 lines** of the reply as running text, without headings, code blocks, and tables. The sign tells the two apart even on a muted card.
+  * Prompt and reply render **inline Markdown**: code is monospaced and orange, bold is bold, struck text recedes. Emphasis is slanted, but Chinese has no italics and gets a medium weight instead. Headings are bold, never larger.
+  * **One text size (13 pt)** for everything, including the counts beside the notch. Weight and brightness set the parts apart. Color appears in few places only: the logo, the `>`, code, and the phase of sessions that need the user, which is yellow for waiting and red for an error, so that neither resembles the orange of the others.
+  * Resting rows render in `.secondary` hierarchy and brighten smoothly to white on hover.
+
+### Finish Notice
+* When a session finishes its turn, successfully or not, the island opens by itself with only that session and at most **10 lines** of its reply as compact Markdown (links are plain text, so clicks always route to `FocusRouter`). A turn that the user interrupted opens nothing.
+* **Code blocks** have no box around them. The font and the colors set them apart. Common languages are colored by a small highlighter of our own, in soft colors that avoid the yellow and red of the phases; code without a known language stays plain. A library is not worth it for 10 lines, since most run a JavaScript engine.
+* It closes after 8 seconds, or as soon as the session goes on. While the pointer is inside it stays open, and it closes once the pointer leaves. Pushing the top edge turns it into the full list.
+* It appears only on the display with the pointer, where it takes over from a notice on another display. If the rest of the reply arrives late, it is filled in. It never replaces what the user is looking at: an open list, or a notice under the pointer.
 
 ---
 

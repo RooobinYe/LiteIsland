@@ -3,9 +3,17 @@ import SwiftUI
 /// What the island on one display currently shows. Measurements come from `NotchShellView`.
 @MainActor @Observable
 final class NotchState {
+    enum Mode {
+        case collapsed
+        /// Opened by the user.
+        case expanded
+        /// Opened by itself for a moment.
+        case notice
+    }
+
     var display: DisplayGeometry
     var icons: [ClosedRange<CGFloat>] = []
-    var isExpanded = false
+    var mode = Mode.collapsed
 
     var collapsedWidth: CGFloat = 0
     var contentHeight: CGFloat = 0
@@ -13,6 +21,8 @@ final class NotchState {
     init(display: DisplayGeometry) {
         self.display = display
     }
+
+    var isExpanded: Bool { mode != .collapsed }
 
     var collapsedLayout: NotchLayout {
         .collapsed(on: display, contentWidth: collapsedWidth, icons: icons)
@@ -48,10 +58,11 @@ private extension AnyTransition {
 }
 
 /// Draws the island at the top center of its panel and measures the content placed in it.
-struct NotchShellView<Collapsed: View, Expanded: View>: View {
+struct NotchShellView<Collapsed: View, Expanded: View, Notice: View>: View {
     let state: NotchState
     let collapsedContent: () -> Collapsed
     let expandedContent: () -> Expanded
+    let noticeContent: () -> Notice
     /// Called with the layout the island is settling into, not with animation frames.
     let onLayoutChange: (NotchLayout) -> Void
 
@@ -59,8 +70,13 @@ struct NotchShellView<Collapsed: View, Expanded: View>: View {
         let layout = state.layout
         VStack(spacing: 0) {
             bar(padding: layout.barPadding)
-            if state.isExpanded {
-                expandedList
+            // Overlapping, because one can turn into the other.
+            ZStack(alignment: .top) {
+                switch state.mode {
+                case .collapsed: EmptyView()
+                case .expanded: opened(expandedContent())
+                case .notice: opened(noticeContent())
+                }
             }
         }
         .frame(width: layout.size.width, height: layout.size.height, alignment: .top)
@@ -89,10 +105,10 @@ struct NotchShellView<Collapsed: View, Expanded: View>: View {
             .frame(height: state.display.barHeight)
     }
 
-    private var expandedList: some View {
+    private func opened(_ content: some View) -> some View {
         let limit = NotchLayout.maximumSize(on: state.display)
         return ScrollView {
-            expandedContent()
+            content
                 // The final width from the start, so text does not rewrap while expanding.
                 .frame(width: limit.width)
                 .onGeometryChange(for: CGFloat.self, of: \.size.height) { measured in

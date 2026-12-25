@@ -16,6 +16,7 @@ struct ClaudeSession {
     private var turn = SessionPhase.thinking
     /// Who waits for the user: subagents by ID, and the main conversation as "".
     private var waiting: Set<String> = []
+    private var finishedAt: Date?
 
     /// - Returns: `nil` for events that are no activity in a conversation LiteIsland does not know yet.
     init?(startingWith event: ClaudeEvent) {
@@ -39,7 +40,8 @@ struct ClaudeSession {
             phase: phase,
             exchange: exchange,
             focusTarget: focusTarget,
-            updatedAt: updatedAt
+            updatedAt: updatedAt,
+            finishedAt: phase.isActive ? nil : finishedAt
         )
     }
 
@@ -74,14 +76,17 @@ struct ClaudeSession {
         case .stop:
             if event.awaitsBackgroundWork { waiting.remove("") } else { waiting = [] }
             turn = event.awaitsBackgroundWork ? .thinking : .done
+            finishedAt = event.date
             exchange.replySummary = event.reply ?? exchange.replySummary
         case .failure:
             waiting = []
             turn = .error
+            finishedAt = event.date
             exchange.replySummary = event.reply ?? exchange.replySummary
         case .interrupt:
             waiting = []
             turn = .done
+            finishedAt = nil
         case .sessionStart, .sessionEnd:
             break
         }
@@ -100,6 +105,7 @@ struct ClaudeSession {
     mutating func settle(at date: Date) {
         guard phase == .thinking else { return }
         turn = .done
+        finishedAt = nil
         updatedAt = date
     }
 

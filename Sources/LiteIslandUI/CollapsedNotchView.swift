@@ -22,14 +22,14 @@ public struct CollapsedNotchView: View {
                 Text("\(total)")
                     .fontWeight(.medium)
             }
-            .font(.system(size: 13))
+            .font(.system(size: IslandMetrics.textSize))
             .monospacedDigit()
             .foregroundStyle(Color.secondary)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("\(active) of \(total) sessions active")
         } else if total > 0 {
             Text("\(total)")
-                .font(.system(size: 13, weight: .medium))
+                .font(.system(size: IslandMetrics.textSize, weight: .medium))
                 .monospacedDigit()
                 .foregroundStyle(Color.secondary)
                 .accessibilityLabel("No session active, \(total) resting")

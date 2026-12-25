@@ -75,7 +75,7 @@ private final class IslandTrackingView: NSView {
 
 /// The island on a single display.
 @MainActor
-final class NotchPanel<Collapsed: View, Expanded: View> {
+final class NotchPanel<Collapsed: View, Expanded: View, Notice: View> {
     /// The pointer stops on the top pixel row, which can land at 0 or 1 depending on rounding.
     private static var edgeBand: CGFloat { 2 }
 
@@ -83,6 +83,7 @@ final class NotchPanel<Collapsed: View, Expanded: View> {
     private let window = IslandWindow()
     private let trackingView = IslandTrackingView()
     private var isPointerOnTrigger = false
+    private var noticeTimer: Task<Void, Never>?
     /// In global AppKit coordinates. Replaced in tests.
     private let pointerLocation: () -> CGPoint
 
@@ -90,7 +91,8 @@ final class NotchPanel<Collapsed: View, Expanded: View> {
         display: DisplayGeometry,
         pointerLocation: @escaping () -> CGPoint = { NSEvent.mouseLocation },
         collapsedContent: @escaping () -> Collapsed,
-        expandedContent: @escaping () -> Expanded
+        expandedContent: @escaping () -> Expanded,
+        noticeContent: @escaping () -> Notice
     ) {
         state = NotchState(display: display)
         self.pointerLocation = pointerLocation
@@ -99,6 +101,7 @@ final class NotchPanel<Collapsed: View, Expanded: View> {
             state: state,
             collapsedContent: collapsedContent,
             expandedContent: expandedContent,
+            noticeContent: noticeContent,
             onLayoutChange: { [weak self] in self?.apply($0) }
         ))
         // The panel's size is fixed; the content must not try to change it.
@@ -149,13 +152,41 @@ final class NotchPanel<Collapsed: View, Expanded: View> {
     }
 
     func expand() {
-        guard !state.isExpanded else { return }
-        withAnimation(.islandExpand) { state.isExpanded = true }
+        guard state.mode != .expanded else { return }
+        noticeTimer?.cancel()
+        withAnimation(.islandExpand) { state.mode = .expanded }
+    }
+
+    /// False while the user is looking at the island, whose content must not change under the pointer.
+    var canShowNotice: Bool {
+        switch state.mode {
+        case .collapsed: true
+        case .expanded: false
+        case .notice: !islandContainsPointer
+        }
+    }
+
+    /// Opens the island by itself. It closes again after the duration, or once a pointer that is
+    /// inside by then leaves.
+    func showNotice(for duration: Duration) {
+        guard canShowNotice else { return }
+        withAnimation(.islandExpand) { state.mode = .notice }
+        noticeTimer?.cancel()
+        noticeTimer = Task { [weak self] in
+            try? await Task.sleep(for: duration)
+            guard !Task.isCancelled, let self, !islandContainsPointer else { return }
+            dismissNotice()
+        }
+    }
+
+    func dismissNotice() {
+        if state.mode == .notice { collapse() }
     }
 
     func collapse() {
         guard state.isExpanded else { return }
-        withAnimation(.islandCollapse) { state.isExpanded = false }
+        noticeTimer?.cancel()
+        withAnimation(.islandCollapse) { state.mode = .collapsed }
         if window.isKeyWindow {
             // Hands keyboard focus back to the app the user was typing in.
             window.orderOut(nil)
@@ -194,7 +225,8 @@ final class NotchPanel<Collapsed: View, Expanded: View> {
             height: layout.size.height
         )
         // The island may have shrunk away from a resting pointer, which sends no exit event.
-        if state.isExpanded, !islandContainsPointer { pointerExited() }
+        // A notice opens without any pointer.
+        if state.mode == .expanded, !islandContainsPointer { pointerExited() }
     }
 
     private func place(_ layout: NotchLayout) {

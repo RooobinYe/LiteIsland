@@ -6,21 +6,25 @@ import SwiftUI
 ///
 /// Knows nothing about what it displays. `collapsedContent` sits to the left of the notch (only
 /// the bare notch remains while it is empty) and `expandedContent` fills the expanded island,
-/// which scrolls when the content is too tall.
+/// which scrolls when the content is too tall. `noticeContent` takes its place while the island
+/// opens by itself.
 @MainActor
-public final class NotchPanelController<Collapsed: View, Expanded: View> {
+public final class NotchPanelController<Collapsed: View, Expanded: View, Notice: View> {
     private let collapsedContent: () -> Collapsed
     private let expandedContent: () -> Expanded
-    private var panels: [CGDirectDisplayID: NotchPanel<Collapsed, Expanded>] = [:]
+    private let noticeContent: () -> Notice
+    private var panels: [CGDirectDisplayID: NotchPanel<Collapsed, Expanded, Notice>] = [:]
     private var observers: [Task<Void, Never>] = []
     private var iconLookup: Task<Void, Never>?
 
     public init(
         @ViewBuilder collapsedContent: @escaping () -> Collapsed,
-        @ViewBuilder expandedContent: @escaping () -> Expanded
+        @ViewBuilder expandedContent: @escaping () -> Expanded,
+        @ViewBuilder noticeContent: @escaping () -> Notice
     ) {
         self.collapsedContent = collapsedContent
         self.expandedContent = expandedContent
+        self.noticeContent = noticeContent
     }
 
     /// Whether the islands are on screen at all. While false they cannot be opened either.
@@ -38,6 +42,34 @@ public final class NotchPanelController<Collapsed: View, Expanded: View> {
 
     public func collapse() {
         panels.values.forEach { $0.collapse() }
+    }
+
+    /// Opens the island for a moment on the display that the user is working on.
+    ///
+    /// - Parameter prepare: Called right before, unless the user is already looking at an island.
+    public func showNotice(for duration: Duration, prepare: () -> Void) {
+        guard isPresented else { return }
+        Self.showNotice(for: duration, on: Array(panels.values), pointer: NSEvent.mouseLocation, prepare: prepare)
+    }
+
+    static func showNotice(
+        for duration: Duration,
+        on panels: [NotchPanel<Collapsed, Expanded, Notice>],
+        pointer: CGPoint,
+        prepare: () -> Void
+    ) {
+        guard panels.allSatisfy(\.canShowNotice),
+              let panel = panels.first(where: { $0.state.display.frame.contains(pointer) }) ?? panels.first
+        else { return }
+        // All displays share the content, so an earlier notice elsewhere would show the new one too.
+        for other in panels where other !== panel { other.dismissNotice() }
+        prepare()
+        panel.showNotice(for: duration)
+    }
+
+    /// Closes the island if it opened by itself.
+    public func dismissNotice() {
+        panels.values.forEach { $0.dismissNotice() }
     }
 
     private func observeSystem() {
@@ -78,7 +110,8 @@ public final class NotchPanelController<Collapsed: View, Expanded: View> {
             let panel = remaining.removeValue(forKey: id) ?? NotchPanel(
                 display: display,
                 collapsedContent: collapsedContent,
-                expandedContent: expandedContent
+                expandedContent: expandedContent,
+                noticeContent: noticeContent
             )
             panel.move(to: display)
             panel.show()

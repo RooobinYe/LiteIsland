@@ -13,7 +13,7 @@ struct NotchPanelTests {
         ),
         pointerLocation: { CGPoint(x: 756, y: 982) },
         collapsedContent: { EmptyView() },
-        expandedContent: { EmptyView() }
+        expandedContent: { EmptyView() }, noticeContent: { EmptyView() }
     )
 
     @Test("expands on reaching the edge and collapses as soon as the pointer leaves")
@@ -68,7 +68,7 @@ struct NotchPanelTests {
             display: panel.state.display,
             pointerLocation: { .zero },
             collapsedContent: { Group { if content.isShown { Color.clear.frame(width: 36, height: 10) } } },
-            expandedContent: { EmptyView() }
+            expandedContent: { EmptyView() }, noticeContent: { EmptyView() }
         )
         defer { panel.close() }
         try await Task.sleep(for: .milliseconds(300))
@@ -99,7 +99,7 @@ struct NotchPanelTests {
             display: display,
             pointerLocation: { CGPoint(x: 960, y: 1080) },
             collapsedContent: { EmptyView() },
-            expandedContent: { EmptyView() }
+            expandedContent: { EmptyView() }, noticeContent: { EmptyView() }
         )
         defer { panel.close() }
         panel.expand()
@@ -110,6 +110,75 @@ struct NotchPanelTests {
         panel.collapse()
         try await Task.sleep(for: .milliseconds(300))
         #expect(panel.frame != frame)
+    }
+
+    private func panel(pointer: @escaping () -> CGPoint) -> NotchPanel<EmptyView, EmptyView, Color> {
+        NotchPanel(
+            display: panel.state.display, pointerLocation: pointer,
+            collapsedContent: { EmptyView() }, expandedContent: { EmptyView() }, noticeContent: { Color.clear }
+        )
+    }
+
+    @Test("a notice closes by itself")
+    func noticeExpires() async throws {
+        let panel = panel { .zero }
+        defer { panel.close() }
+        panel.showNotice(for: .milliseconds(200))
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(panel.state.mode == .notice)
+        try await Task.sleep(for: .milliseconds(500))
+        #expect(panel.state.mode == .collapsed)
+    }
+
+    @Test("a notice stays while the pointer is inside, and closes once it leaves")
+    func noticeUnderPointer() async throws {
+        let panel = panel { CGPoint(x: 756, y: 970) }
+        defer { panel.close() }
+        panel.showNotice(for: .milliseconds(50))
+        try await Task.sleep(for: .milliseconds(400))
+        #expect(panel.state.mode == .notice)
+        #expect(!panel.canShowNotice)
+        panel.pointerExited()
+        #expect(panel.state.mode == .collapsed)
+    }
+
+    @Test("a push turns a notice into the full island, which then stays open")
+    func pushDuringNotice() async throws {
+        let panel = panel { CGPoint(x: 756, y: 982) }
+        defer { panel.close() }
+        panel.showNotice(for: .milliseconds(100))
+        panel.pointerMoved(to: CGPoint(x: 756, y: 982))
+        #expect(panel.state.mode == .expanded)
+        #expect(!panel.canShowNotice)
+        panel.dismissNotice()
+        try await Task.sleep(for: .milliseconds(400))
+        #expect(panel.state.mode == .expanded)
+    }
+
+    @Test("only one display shows a notice, and none does while the user looks at an island")
+    func severalDisplays() {
+        var pointer = CGPoint(x: 100, y: 100)
+        let first = panel { pointer }
+        let second = NotchPanel(
+            display: DisplayGeometry(frame: CGRect(x: 1512, y: 0, width: 1920, height: 1080), barHeight: 24),
+            pointerLocation: { pointer },
+            collapsedContent: { EmptyView() }, expandedContent: { EmptyView() }, noticeContent: { Color.clear }
+        )
+        defer { [first, second].forEach { $0.close() } }
+        var shown = 0
+        func show() {
+            NotchPanelController.showNotice(for: .seconds(5), on: [first, second], pointer: pointer) { shown += 1 }
+        }
+        show()
+        #expect(first.state.mode == .notice && second.state.mode == .collapsed)
+        pointer = CGPoint(x: 2000, y: 100)
+        show()
+        #expect(first.state.mode == .collapsed && second.state.mode == .notice)
+        #expect(shown == 2)
+
+        first.expand()
+        show()
+        #expect(first.state.mode == .expanded && shown == 2)
     }
 
     @Test("stays open while the pointer moves around inside")

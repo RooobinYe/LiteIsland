@@ -4,12 +4,13 @@ import SwiftUI
 /// A clickable session row that brightens while the pointer is over it.
 struct SessionRowView: View {
     let card: SessionCard
+    var showsFullReply = false
     let onSelect: () -> Void
     @State private var isHovered = false
 
     var body: some View {
         Button(action: onSelect) {
-            SessionRowContent(card: card, isHovered: isHovered)
+            SessionRowContent(card: card, showsFullReply: showsFullReply, isHovered: isHovered)
         }
         .buttonStyle(.plain)
         .onHover { hovering in
@@ -21,30 +22,53 @@ struct SessionRowView: View {
 /// The row's appearance for a given hover state.
 struct SessionRowContent: View {
     let card: SessionCard
+    var showsFullReply = false
     let isHovered: Bool
 
+    /// Whether the phase itself matters right now.
+    private var isNews: Bool { showsFullReply || card.phase.isActive }
     /// Active sessions always stand out; resting ones recede until hovered.
-    private var isProminent: Bool { isHovered || card.phase.isActive }
+    private var isProminent: Bool { isHovered || isNews }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 5) {
-            header
-            if let prompt = card.exchange.prompt {
-                Text(prompt)
-                    .foregroundStyle(Color.secondary)
-                    .lineLimit(1)
-            }
-            if let reply = card.exchange.replySummary {
-                ReplyMarkdownView(markdown: reply)
+        HStack(alignment: .top, spacing: 8) {
+            AgentIcon(agent: card.agent, size: 15)
+            VStack(alignment: .leading, spacing: 3) {
+                header
+                if let prompt = card.exchange.prompt {
+                    promptLine(prompt)
+                }
+                if let reply = card.exchange.replySummary {
+                    if showsFullReply {
+                        ReplyMarkdownView(markdown: reply)
+                            .padding(.top, 3)
+                    } else {
+                        Text(ReplyMarkdown.summary(of: reply).styled(isProminent: isProminent))
+                            .lineLimit(2)
+                    }
+                }
             }
         }
-        .font(.system(size: 12))
+        .font(.system(size: IslandMetrics.textSize))
         .foregroundStyle(isProminent ? Color.white : Color.secondary)
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(IslandMetrics.rowPadding)
         .background(shape.fill(.quaternary).opacity(isHovered ? 1 : 0))
-        .overlay(alignment: .leading) { attentionAccent }
         .contentShape(shape)
+    }
+
+    /// Behind the sign of a command line, which sets it apart from the reply even on a muted card.
+    private func promptLine(_ prompt: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Text(verbatim: ">")
+                .fontDesign(.monospaced)
+                .fontWeight(.semibold)
+                .foregroundStyle(Color.highlight.opacity(isProminent ? 1 : 0.7))
+                .accessibilityHidden(true)
+            Text(AttributedString(prompt: prompt).styled(isProminent: isProminent))
+                .foregroundStyle(isProminent ? Color.white.opacity(0.6) : Color.secondary)
+                .lineLimit(1)
+        }
     }
 
     private var shape: RoundedRectangle {
@@ -52,49 +76,23 @@ struct SessionRowContent: View {
     }
 
     private var header: some View {
-        HStack(spacing: 7) {
-            Image(systemName: card.agent.symbolName)
-                .font(.system(size: 11, weight: .medium))
-                .frame(width: 14)
-                .accessibilityLabel(card.agent.displayName)
+        HStack(spacing: 6) {
             Text(card.title)
-                .font(.system(size: 13, weight: .semibold))
+                .fontWeight(.semibold)
                 .lineLimit(1)
                 .truncationMode(.middle)
             Text(card.modelLabel ?? card.agent.displayName)
-                .font(.system(size: 11))
                 .foregroundStyle(Color.secondary)
                 .lineLimit(1)
                 // A long title gives way first; it stays recognizable when shortened.
                 .layoutPriority(1)
             Spacer(minLength: 8)
-            PhaseChip(phase: card.phase)
+            // Yellow and red are reserved for sessions that need the user.
+            Text(card.phase.label)
+                .fontWeight(isNews ? .semibold : nil)
+                .foregroundStyle(card.phase.accentColor ?? (isNews ? .white : .secondary))
+                .fixedSize()
         }
-    }
-
-    /// The only color in the island, reserved for sessions that need the user.
-    @ViewBuilder private var attentionAccent: some View {
-        if let color = card.phase.accentColor {
-            Capsule()
-                .fill(color)
-                .frame(width: 3)
-                .padding(.vertical, IslandMetrics.rowCornerRadius)
-        }
-    }
-}
-
-/// Solid while the session is active, borderless and muted once it rests.
-struct PhaseChip: View {
-    let phase: SessionPhase
-
-    var body: some View {
-        Text(phase.label)
-            .font(.system(size: 10, weight: .semibold))
-            .foregroundStyle(phase.isActive ? Color.black : Color.secondary)
-            .padding(.horizontal, phase.isActive ? 7 : 0)
-            .padding(.vertical, 2)
-            .background { if phase.isActive { Capsule().fill(Color.white) } }
-            .fixedSize()
     }
 }
 
@@ -111,7 +109,7 @@ private extension SessionPhase {
     var accentColor: Color? {
         switch self {
         case .thinking, .done: nil
-        case .waiting: .orange
+        case .waiting: .yellow
         case .error: .red
         }
     }
