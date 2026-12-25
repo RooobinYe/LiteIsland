@@ -51,10 +51,10 @@ This document defines what LiteIsland actually protects against—and just as im
 
 ### Asset E — macOS Privacy Permissions (Least Privilege TCC)
 * **Allowed permissions:**
-  * **Accessibility (`AXIsProcessTrusted`)** — required for window/tab focus routing.
-  * **Automation (`com.apple.security.automation.apple-events`)** — required on demand to instruct terminal apps (currently Ghostty) to select a tab.
+  * **Accessibility (`AXIsProcessTrusted`)**, called *System & App Protection Override* since macOS 27.3 — picks a desktop window by its title and locates menu bar icons. Optional. Since 27.3 the check has to name all applications, because access to a single one counts as trusted as well.
+  * **Automation (`com.apple.security.automation.apple-events`)** — instructs terminal apps (currently Ghostty) to select a tab. Optional; requested from the setup window or on the first jump.
 * **Strictly Forbidden permissions:**
-  * **No Screen Recording** (never call APIs that trigger Screen Recording prompts, such as reading other apps' window names via `CGWindowListCopyWindowInfo` when avoidable).
+  * **No Screen Recording** (never call APIs that trigger Screen Recording prompts, such as reading other apps' window names via `CGWindowListCopyWindowInfo`). The setup guide reads only the positions and sizes of System Settings windows, which need no permission.
   * **No Full Disk Access**, **No Microphone**, **No Camera**, **No Contacts/Location**, **No Root elevation**.
 * **Signing hygiene:** Sign local development builds with a stable Apple Development or local self-signed identity so macOS Accessibility grants persist across rebuilds instead of requiring repeated re-authorization.
 

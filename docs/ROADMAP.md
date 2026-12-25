@@ -89,16 +89,14 @@ This roadmap is structured as **vertical, independently verifiable milestones** 
 **Modules:** `LiteIslandUI`, `LiteIsland`
 
 **Scope:**
-- Build the 3-step frameless Liquid Glass **Onboarding / Setup & Status** floating window (with `@available(macOS 27, *)` `@Environment(\.appearsActive)` support):
-  - **Step 1 — Welcome:** Miniature animated notch preview + concise value proposition + **Get Started**.
-  - **Step 2 — Accessibility Permission:** Clear one-sentence explanation + deep-link button to `Privacy_Accessibility` + live `AXIsProcessTrusted()` polling that automatically checks green (`✓`) and advances when granted + subtle footnote explaining on-demand Automation prompts (and reassuring no Screen Recording).
-  - **Step 3 — Connect 4 Agents & Try Live:** 4 inset rows (`Claude`, `Codex`, `Antigravity`, `Pi`) rendering an agent-neutral connection state (status, Connect/Disconnect control, path disclosure), plus a **Send Test Card** button that pushes a real card into the notch immediately. Detection and installation are provider-owned and arrive in M5: until an agent's provider exists, its live row is shown as unavailable, and the other states are covered by fixtures.
-- Minimal monochrome `MenuBarExtra`:
-  - Active session count header, **Setup & Status…**, **Launch at Login** (`SMAppService.mainApp`), **Diagnostics** submenu (Schema Drift viewer fed by `SessionProvider.driftEvents()`, Capture 30s Live Events, Replay Fixture…), **Quit**.
-- Extend visual snapshot harness to render all 3 onboarding steps for `verify`.
+- Build the 3-step frameless **Onboarding / Setup & Status** floating window (`docs/DESIGN.md` §3):
+  - **Step 1 — Welcome:** Miniature notch + concise value proposition + **Get Started**.
+  - **Step 2 — Permissions:** One card each for **Automation** and **System & App Protection Override** (called Accessibility before macOS 27.0, and Device Control and Data Access before 27.3). Both are completed in System Settings, with a guide attached to its window that follows the user's steps. Live detection marks a card as done and advances once both are granted. Neither is required, so the step can be skipped.
+  - **Step 3 — Connect 4 Agents & Try Live:** 4 inset rows (`Claude`, `Codex`, `Antigravity`, `Pi`) rendering an agent-neutral connection state (status, Connect/Disconnect control, path), plus a **Send Test Card** button that puts a card into the notch immediately; clicking the card returns to setup. Detection and installation are provider-owned and arrive in M5: until an agent's provider exists, its live row is shown as unavailable, and the other states are covered by fixtures.
+- Implement the `MenuBarExtra` menu: **Setup & Status…**, **Launch at Login** (`SMAppService.mainApp`), **Capture 30s of Live Events**, **Quit**.
 
 **Done When:**
-- First launch presents the Liquid Glass onboarding flow cleanly; granting Accessibility auto-advances without manual refresh.
+- First launch presents the onboarding flow cleanly; granting both permissions auto-advances without manual refresh.
 - Clicking **Send Test Card** triggers the live notch card; visual snapshots of all 3 steps, including every Step 3 row state, look crisp in Dark/Light contexts.
 - `./scripts/verify.sh` passes.
 
@@ -109,6 +107,8 @@ This roadmap is structured as **vertical, independently verifiable milestones** 
 Implement **one provider per focused session/PR**. Every provider lives in its own isolated folder (`Sources/LiteIslandProviders/<Agent>/`) containing its own `actor` FSM, idempotent/atomic `Installer` + `Uninstaller`, optional read-only tail-window reader, `kqueue` PID exit watcher (where applicable), `SchemaDriftEvent` detector, and deterministic `.jsonl` fixture unit tests.
 
 Each sub-milestone also makes its agent's row in onboarding Step 3 live: on-disk detection, one-click Connect/Disconnect backed by the provider's installer, and the exact path it touches.
+
+The first sub-milestone also adds a **Schema Drift** item to the menu, fed by `SessionProvider.driftEvents()`.
 
 The **Known inputs** below were learned from `CodeIsland` and from inspecting live processes. Confirm them against fixtures recorded with the M1 capture before relying on them.
 

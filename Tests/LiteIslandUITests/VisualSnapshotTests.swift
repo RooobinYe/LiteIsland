@@ -89,6 +89,27 @@ struct VisualSnapshotTests {
         try save(panel.renderContent(), as: "panel-\(scene)-closed")
     }
 
+    @Test("setup")
+    func setup() throws {
+        for (name, model) in PreviewFixtures.setups {
+            for appearance in [NSAppearance.Name.aqua, .darkAqua] {
+                let view = SetupView(model: model, actions: .none)
+                try save(view, as: "setup-\(name)-\(appearance == .aqua ? "light" : "dark")", appearance: appearance)
+            }
+        }
+    }
+
+    @Test("permission guide")
+    func permissionGuide() throws {
+        for appearance in [NSAppearance.Name.aqua, .darkAqua] {
+            let view = PermissionGuideView(
+                guide: PreviewFixtures.guide, app: URL(filePath: "/System/Applications/Notes.app"),
+                onDrop: {}, onBack: {}
+            )
+            try save(view, as: "guide-\(appearance == .aqua ? "light" : "dark")", appearance: appearance)
+        }
+    }
+
     @Test("row corners are concentric with the shell")
     func concentricCorners() {
         #expect(NotchLayout.expandedCornerRadius - IslandMetrics.listInset == IslandMetrics.rowCornerRadius)
@@ -159,9 +180,10 @@ struct VisualSnapshotTests {
         .padding([.horizontal, .bottom], 24)
     }
 
-    private func save(_ view: some View, as name: String) throws {
+    private func save(_ view: some View, as name: String, appearance: NSAppearance.Name? = nil) throws {
         // A mid-gray desktop shows both the black shell and its rounded corners.
         let view = NSHostingView(rootView: view.background(Color(white: 0.55)))
+        view.appearance = appearance.flatMap(NSAppearance.init(named:))
         // Unlike `ImageRenderer`, a window that is never shown draws AppKit-backed views as well.
         let window = NSWindow(contentRect: .zero, styleMask: .borderless, backing: .buffered, defer: true)
         window.isReleasedWhenClosed = false

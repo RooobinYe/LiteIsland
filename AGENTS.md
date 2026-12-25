@@ -31,3 +31,8 @@ Use the repository `verify` skill (`.agents/skills/verify/SKILL.md`; `.claude/sk
 - **Idle footprint:** `~0%` idle CPU (event-driven + `kqueue`, no polling timers) and `< 100 MB` resident memory.
 - **Module discipline:** Keep `SessionHub` strictly a pure aggregator (zero agent-specific FSM logic); treat any source file growing past ~600–800 lines as a signal to review responsibilities rather than a hard failure.
 - **Boundaries:** Zero agent-specific branching in `Core`/`Chrome`/`UI`; zero forbidden macOS TCC APIs.
+
+## Commits & Pull Requests
+
+- **Conventional Commits.** Commit messages and PR titles follow `<type>(<scope>): <summary>`, with the summary in the imperative and lowercase. Types: `feat`, `fix`, `refactor`, `perf`, `test`, `docs`, `build`, `chore`. The scope is optional and names a module or area, such as `focus`, `chrome`, `setup`, or `bridge`.
+- **Squash merge only.** Each PR becomes one commit on `main`, with the PR title as its subject, so the title must describe the whole change.

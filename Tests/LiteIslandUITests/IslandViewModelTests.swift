@@ -14,6 +14,15 @@ struct IslandViewModelTests {
         #expect(resting.activeCount == 0)
     }
 
+    @Test("shows the test card without touching real sessions")
+    func testCard() {
+        let viewModel = IslandViewModel(cards: PreviewFixtures.error)
+        viewModel.testCard = PreviewFixtures.thinking[0]
+        #expect(viewModel.cards == PreviewFixtures.thinking + PreviewFixtures.error)
+        viewModel.testCard = nil
+        #expect(viewModel.cards == PreviewFixtures.error)
+    }
+
     @Test("follows the hub", .timeLimit(.minutes(1)))
     func followsHub() async {
         let hub = SessionHub()

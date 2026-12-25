@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 import LiteIslandChrome
 import LiteIslandCore
 import LiteIslandFocus
@@ -8,7 +8,7 @@ import Observation
 import os
 
 /// Wires the pipeline together: transport → providers → hub → view model → notch.
-@MainActor
+@MainActor @Observable
 final class IslandCoordinator {
     private static let logger = Logger(subsystem: "com.rooobinye.liteisland", category: "app")
 
@@ -17,6 +17,11 @@ final class IslandCoordinator {
     private let focusRouter = FocusRouter()
     private var notch: NotchPanelController<CollapsedNotchView, ExpandedSessionListView>?
     private var transport: HookTransport?
+    private(set) var isCapturing = false
+    @ObservationIgnored private lazy var setup = SetupController(
+        sendTestCard: { [viewModel] in viewModel.testCard = .test },
+        onClose: { [viewModel] in viewModel.testCard = nil }
+    )
 
     /// - Parameter fixture: Events to replay instead of listening for live ones.
     func start(replaying fixture: URL?) {
@@ -31,6 +36,26 @@ final class IslandCoordinator {
             } else {
                 await listen(with: router)
             }
+        }
+        if fixture == nil, !SetupController.isCompleted { showSetup() }
+    }
+
+    func showSetup() { setup.show() }
+
+    /// Only live events can be captured, not a replay.
+    var canCapture: Bool { transport != nil && !isCapturing }
+
+    /// Records 30 seconds of live events, with freeform text removed, and reveals the file.
+    func captureEvents() async {
+        guard canCapture, let transport else { return }
+        isCapturing = true
+        defer { isCapturing = false }
+        do {
+            let capture = try await transport.recorder.capture()
+            let folder = URL.applicationSupportDirectory.appending(path: "LiteIsland/captures")
+            NSWorkspace.shared.activateFileViewerSelecting([try capture.write(toDirectory: folder)])
+        } catch {
+            Self.logger.error("Cannot capture events: \(String(describing: error), privacy: .public)")
         }
     }
 
@@ -53,6 +78,10 @@ final class IslandCoordinator {
     private func open(_ card: SessionCard) {
         // Collapsing returns key focus to the previous app, so it has to come before the jump.
         notch?.collapse()
+        if card.id == SessionCard.test.id {
+            viewModel.testCard = nil
+            return showSetup()
+        }
         guard let target = card.focusTarget else { return }
         Task { [focusRouter] in
             if await !focusRouter.focus(target) {
@@ -74,9 +103,10 @@ final class IslandCoordinator {
 
     private func listen(with router: EventRouter) async {
         let transport = HookTransport(router: router)
-        self.transport = transport
         do {
             try await transport.start()
+            // Without a running transport there is nothing to capture.
+            self.transport = transport
         } catch {
             Self.logger.error("Cannot receive hook events: \(String(describing: error), privacy: .public)")
         }
@@ -90,4 +120,15 @@ final class IslandCoordinator {
             Self.logger.error("Cannot replay the fixture: \(String(describing: error), privacy: .public)")
         }
     }
+}
+
+private extension SessionCard {
+    static let test = SessionCard(
+        id: "setup-test",
+        agent: AgentKind.allCases[0],
+        title: "LiteIsland",
+        modelLabel: "Test Card",
+        phase: .waiting,
+        exchange: SessionExchange(prompt: "Does the island work?", replySummary: "Yes. **Click this card** to return to setup.")
+    )
 }
