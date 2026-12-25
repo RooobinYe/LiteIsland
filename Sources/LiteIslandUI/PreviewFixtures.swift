@@ -111,11 +111,8 @@ private struct IslandPreview: View {
 
     var body: some View {
         VStack(spacing: 12) {
-            HStack {
-                CollapsedNotchView(viewModel: viewModel, part: .activity)
-                CollapsedNotchView(viewModel: viewModel, part: .count)
-            }
-            .frame(height: 32)
+            CollapsedNotchView(viewModel: viewModel)
+                .frame(height: 32)
             ExpandedSessionListView(viewModel: viewModel, onSelect: { _ in })
         }
         .frame(width: 580)

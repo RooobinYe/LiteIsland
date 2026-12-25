@@ -1,11 +1,5 @@
 import AppKit
 
-/// The two sides of the notch that collapsed content can occupy.
-public enum NotchWing: Sendable {
-    case leading
-    case trailing
-}
-
 /// What the island needs to know about one display. Rects use AppKit's global coordinates.
 struct DisplayGeometry: Equatable, Sendable {
     var frame: CGRect
@@ -35,12 +29,13 @@ extension DisplayGeometry {
 struct NotchLayout: Equatable, Sendable {
     static let expandedCornerRadius: CGFloat = 22
     static let collapsedCornerRadius: CGFloat = 12
-    /// Bar padding that lines the wings up with the row content below them.
+    /// Bar padding that lines the collapsed content up with the row content below it.
     static let expandedBarPadding: CGFloat = 18
+    private static let collapsedBarPadding: CGFloat = 10
     private static let expandedWidth: CGFloat = 580
     private static let expandedShoulder: CGFloat = 14
-    private static let wingPadding: CGFloat = 10
-    /// What stays visible on a display without a notch when the wings are empty.
+    private static let collapsedShoulder: CGFloat = 4
+    /// What stays visible on a display without a notch when there is no collapsed content.
     private static let restingLip = CGSize(width: 100, height: 4)
     /// Clearance kept from menu bar icons.
     private static let iconMargin: CGFloat = 4
@@ -48,64 +43,55 @@ struct NotchLayout: Equatable, Sendable {
     /// Global x coordinate the island is centered on when expanded.
     var anchorX: CGFloat
     var size: CGSize
-    /// Distance from `anchorX` to the island's center, nonzero when only one wing is in use.
+    /// Distance from `anchorX` to the island's center. Beside a notch the collapsed island
+    /// extends to the left only, away from the menu bar icons.
     var offsetX: CGFloat = 0
-    /// Radius of the concave corners that blend the island into the top screen edge.
-    var shoulder: CGFloat
+    /// Radii of the concave corners that blend the island into the top screen edge.
+    var leadingShoulder: CGFloat
+    var trailingShoulder: CGFloat
     var cornerRadius: CGFloat
-    /// Width of each collapsed wing, or nil when expanded and the wings sit at the edges.
-    var wingWidths: (leading: CGFloat, trailing: CGFloat)?
-    /// Menu bar icons reach the notch, so both wings are drawn on its leading side.
-    var stacksWings = false
+    /// Space between the island's left edge and the collapsed content.
+    var barPadding: CGFloat
 
-    static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.anchorX == rhs.anchorX && lhs.size == rhs.size && lhs.offsetX == rhs.offsetX
-            && lhs.shoulder == rhs.shoulder && lhs.cornerRadius == rhs.cornerRadius
-            && lhs.wingWidths?.leading == rhs.wingWidths?.leading
-            && lhs.wingWidths?.trailing == rhs.wingWidths?.trailing
-            && lhs.stacksWings == rhs.stacksWings
+    var shape: NotchShape {
+        NotchShape(
+            leadingShoulder: leadingShoulder, trailingShoulder: trailingShoulder, cornerRadius: cornerRadius
+        )
     }
 
     /// - Parameters:
-    ///   - leading: Measured width of the leading wing's content; zero when it is empty.
+    ///   - contentWidth: Measured width of the collapsed content; zero when it is empty.
     ///   - icons: Horizontal extents of the menu bar icons on this display.
     static func collapsed(
         on display: DisplayGeometry,
-        leading: CGFloat,
-        trailing: CGFloat,
+        contentWidth: CGFloat,
         icons: [ClosedRange<CGFloat>] = []
     ) -> NotchLayout {
-        let leadingWing = leading > 0 ? leading + 2 * wingPadding : 0
-        let trailingWing = trailing > 0 ? trailing + 2 * wingPadding : 0
-        let isEmpty = leadingWing + trailingWing == 0
+        let isEmpty = contentWidth == 0
+        // Even widths keep the edges on whole pixels, and therefore sharp, on every display.
+        let width = isEmpty ? 0 : ((contentWidth + 2 * collapsedBarPadding) / 2).rounded(.up) * 2
+        let shoulder = isEmpty ? 0 : collapsedShoulder
 
         guard let notch = display.notch else {
-            let size = isEmpty
-                ? restingLip
-                : CGSize(width: leadingWing + trailingWing, height: display.barHeight)
+            let size = isEmpty ? restingLip : CGSize(width: width, height: display.barHeight)
             return NotchLayout(
                 anchorX: clearCenter(width: size.width, on: display, icons: icons),
                 size: size,
-                shoulder: isEmpty ? 0 : 4,
+                leadingShoulder: shoulder,
+                trailingShoulder: shoulder,
                 cornerRadius: isEmpty ? size.height / 2 : collapsedCornerRadius,
-                wingWidths: (leadingWing, trailingWing)
+                barPadding: collapsedBarPadding
             )
         }
-
-        // Equal wings keep the island centered on the notch.
-        let wing = max(leadingWing, trailingWing)
-        let trailingSpan = notch.upperBound...(notch.upperBound + wing + iconMargin)
-        let isBlocked = !isEmpty && icons.contains { $0.overlaps(trailingSpan) }
-        let widths = isBlocked ? (leading: leadingWing, trailing: trailingWing) : (leading: wing, trailing: wing)
-        let notchWidth = notch.upperBound - notch.lowerBound
         return NotchLayout(
             anchorX: (notch.lowerBound + notch.upperBound) / 2,
-            size: CGSize(width: notchWidth + widths.leading + widths.trailing, height: display.barHeight),
-            offsetX: isBlocked ? -(widths.leading + widths.trailing) / 2 : 0,
-            shoulder: isEmpty ? 0 : 4,
+            size: CGSize(width: notch.upperBound - notch.lowerBound + width, height: display.barHeight),
+            offsetX: -width / 2,
+            leadingShoulder: shoulder,
+            // The hardware provides this edge.
+            trailingShoulder: 0,
             cornerRadius: collapsedCornerRadius,
-            wingWidths: widths,
-            stacksWings: isBlocked
+            barPadding: collapsedBarPadding
         )
     }
 
@@ -114,8 +100,10 @@ struct NotchLayout: Equatable, Sendable {
         return NotchLayout(
             anchorX: anchorX,
             size: CGSize(width: limit.width, height: min(display.barHeight + contentHeight, limit.height)),
-            shoulder: expandedShoulder,
-            cornerRadius: expandedCornerRadius
+            leadingShoulder: expandedShoulder,
+            trailingShoulder: expandedShoulder,
+            cornerRadius: expandedCornerRadius,
+            barPadding: expandedBarPadding
         )
     }
 

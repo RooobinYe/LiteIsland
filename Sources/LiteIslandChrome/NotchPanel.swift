@@ -69,18 +69,21 @@ private final class IslandTrackingView: NSView {
 final class NotchPanel<Collapsed: View, Expanded: View> {
     /// The pointer stops on the top pixel row, which can land at 0 or 1 depending on rounding.
     private static var edgeBand: CGFloat { 2 }
+    /// Width of the part of the edge that opens the island, centered on the notch. Narrower than
+    /// the island, so that aiming for a menu nearby does not open it.
+    private static var triggerWidth: CGFloat { 120 }
 
     let state: NotchState
     private let window = IslandWindow()
     private let trackingView = IslandTrackingView()
-    private var isPointerAtEdge = false
+    private var isPointerOnTrigger = false
     /// In global AppKit coordinates. Replaced in tests.
     private let pointerLocation: () -> CGPoint
 
     init(
         display: DisplayGeometry,
         pointerLocation: @escaping () -> CGPoint = { NSEvent.mouseLocation },
-        collapsedContent: @escaping (NotchWing) -> Collapsed,
+        collapsedContent: @escaping () -> Collapsed,
         expandedContent: @escaping () -> Expanded
     ) {
         state = NotchState(display: display)
@@ -142,17 +145,18 @@ final class NotchPanel<Collapsed: View, Expanded: View> {
 
     // MARK: - Pointer
 
-    /// Expands when the pointer arrives at the top screen edge. Merely crossing the island on
+    /// Expands when the pointer arrives at the top screen edge near the notch. Merely crossing the island on
     /// the way to the menu bar does nothing.
     /// - Parameter location: In global AppKit coordinates.
     func pointerMoved(to location: CGPoint) {
-        let wasAtEdge = isPointerAtEdge
-        isPointerAtEdge = state.display.frame.maxY - location.y < Self.edgeBand
-        if isPointerAtEdge, !wasAtEdge { expand() }
+        let wasOnTrigger = isPointerOnTrigger
+        isPointerOnTrigger = state.display.frame.maxY - location.y < Self.edgeBand
+            && abs(location.x - state.layout.anchorX) <= Self.triggerWidth / 2
+        if isPointerOnTrigger, !wasOnTrigger { expand() }
     }
 
     func pointerExited() {
-        isPointerAtEdge = false
+        isPointerOnTrigger = false
         collapse()
     }
 

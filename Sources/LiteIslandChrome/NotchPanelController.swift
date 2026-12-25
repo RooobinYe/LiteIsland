@@ -4,19 +4,19 @@ import SwiftUI
 /// Shows an island at the top of every display: around the physical notch where there is one,
 /// top center elsewhere.
 ///
-/// Knows nothing about what it displays. `collapsedContent` fills the two wings beside the
-/// notch (an empty view hides a wing) and `expandedContent` fills the expanded island, which
-/// scrolls when the content is too tall.
+/// Knows nothing about what it displays. `collapsedContent` sits to the left of the notch (only
+/// the bare notch remains while it is empty) and `expandedContent` fills the expanded island,
+/// which scrolls when the content is too tall.
 @MainActor
 public final class NotchPanelController<Collapsed: View, Expanded: View> {
-    private let collapsedContent: (NotchWing) -> Collapsed
+    private let collapsedContent: () -> Collapsed
     private let expandedContent: () -> Expanded
     private var panels: [CGDirectDisplayID: NotchPanel<Collapsed, Expanded>] = [:]
     private var observers: [Task<Void, Never>] = []
     private var iconLookup: Task<Void, Never>?
 
     public init(
-        @ViewBuilder collapsedContent: @escaping (NotchWing) -> Collapsed,
+        @ViewBuilder collapsedContent: @escaping () -> Collapsed,
         @ViewBuilder expandedContent: @escaping () -> Expanded
     ) {
         self.collapsedContent = collapsedContent
@@ -91,10 +91,11 @@ public final class NotchPanelController<Collapsed: View, Expanded: View> {
         updateIcons()
     }
 
-    /// Runs only when something happened that can move menu bar icons.
+    /// Runs only when something happened that can move menu bar icons. Beside a notch the island
+    /// never reaches them.
     private func updateIcons() {
-        guard isPresented else { return }
         iconLookup?.cancel()
+        guard isPresented, panels.values.contains(where: { $0.state.display.notch == nil }) else { return }
         iconLookup = Task { [weak self] in
             // An app that has just launched needs a moment to add its icon.
             try? await Task.sleep(for: .seconds(1))

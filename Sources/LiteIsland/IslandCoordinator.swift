@@ -33,8 +33,8 @@ final class IslandCoordinator {
     }
 
     private func showIsland() {
-        let notch = NotchPanelController { [viewModel] wing in
-            CollapsedNotchView(viewModel: viewModel, part: wing == .leading ? .activity : .count)
+        let notch = NotchPanelController { [viewModel] in
+            CollapsedNotchView(viewModel: viewModel)
         } expandedContent: { [viewModel, weak self] in
             // Jumping to the session arrives with M3; a click only closes the island for now.
             ExpandedSessionListView(viewModel: viewModel) { _ in self?.notch?.collapse() }

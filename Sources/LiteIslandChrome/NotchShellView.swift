@@ -7,8 +7,7 @@ final class NotchState {
     var icons: [ClosedRange<CGFloat>] = []
     var isExpanded = false
 
-    var leadingWidth: CGFloat = 0
-    var trailingWidth: CGFloat = 0
+    var collapsedWidth: CGFloat = 0
     var contentHeight: CGFloat = 0
 
     init(display: DisplayGeometry) {
@@ -16,9 +15,7 @@ final class NotchState {
     }
 
     var layout: NotchLayout {
-        let collapsed = NotchLayout.collapsed(
-            on: display, leading: leadingWidth, trailing: trailingWidth, icons: icons
-        )
+        let collapsed = NotchLayout.collapsed(on: display, contentWidth: collapsedWidth, icons: icons)
         guard isExpanded else { return collapsed }
         return .expanded(on: display, anchorX: collapsed.anchorX, contentHeight: contentHeight)
     }
@@ -50,24 +47,24 @@ private extension AnyTransition {
 /// Draws the island at the top center of its panel and measures the content placed in it.
 struct NotchShellView<Collapsed: View, Expanded: View>: View {
     let state: NotchState
-    let collapsedContent: (NotchWing) -> Collapsed
+    let collapsedContent: () -> Collapsed
     let expandedContent: () -> Expanded
     /// Called with the layout the island is settling into, not with animation frames.
     let onLayoutChange: (NotchLayout) -> Void
 
     var body: some View {
         let layout = state.layout
-        let shape = NotchShape(shoulder: layout.shoulder, cornerRadius: layout.cornerRadius)
         VStack(spacing: 0) {
-            bar(layout)
+            bar(padding: layout.barPadding)
             if state.isExpanded {
                 expandedList
             }
         }
         .frame(width: layout.size.width, height: layout.size.height, alignment: .top)
-        .background(.black)
-        .clipShape(shape)
-        .background(shape.fill(.black))
+        .clipShape(layout.shape)
+        // The only black layer. A second one, even of the same shape, doubles the antialiased
+        // edge pixels, which makes the curves look jagged.
+        .background(layout.shape.fill(.black))
         .contentShape(Rectangle())
         .offset(x: layout.offsetX)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -76,33 +73,17 @@ struct NotchShellView<Collapsed: View, Expanded: View>: View {
         .onChange(of: layout, initial: true) { onLayoutChange(layout) }
     }
 
-    private func bar(_ layout: NotchLayout) -> some View {
-        HStack(spacing: 0) {
-            wing(.leading, width: layout.wingWidths?.leading)
-            if layout.stacksWings {
-                wing(.trailing, width: layout.wingWidths?.trailing)
-            }
-            Spacer(minLength: 0)
-            if !layout.stacksWings {
-                wing(.trailing, width: layout.wingWidths?.trailing)
-            }
-        }
-        .frame(height: state.display.barHeight)
-    }
-
-    private func wing(_ side: NotchWing, width: CGFloat?) -> some View {
-        collapsedContent(side)
+    private func bar(padding: CGFloat) -> some View {
+        // The stack exists even while its content is empty, so the bar keeps its height and the
+        // width is measured as zero.
+        HStack(spacing: 0) { collapsedContent() }
             .fixedSize()
             .onGeometryChange(for: CGFloat.self, of: \.size.width) { measured in
-                withAnimation(.islandCollapse) {
-                    switch side {
-                    case .leading: state.leadingWidth = measured
-                    case .trailing: state.trailingWidth = measured
-                    }
-                }
+                withAnimation(.islandCollapse) { state.collapsedWidth = measured }
             }
-            .padding(.horizontal, width == nil ? NotchLayout.expandedBarPadding : 0)
-            .frame(width: width)
+            .padding(.leading, padding)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(height: state.display.barHeight)
     }
 
     private var expandedList: some View {

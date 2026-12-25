@@ -25,14 +25,14 @@ LiteIsland follows **macOS 26+ Human Interface Guidelines (HIG)** with zero cust
 
 ### Displays & Menu Bar Icons
 * Every display has its own island. Without a notch it is a small pill at the top center.
-* The island opens the moment the pointer arrives at the top screen edge over it. Crossing it on the way to the menu bar does nothing. It starts closing the moment the pointer leaves, without a grace period.
+* The island opens the moment the pointer arrives at the top screen edge within 60 pt of the notch's center. Crossing it on the way to the menu bar does nothing. It starts closing the moment the pointer leaves, without a grace period.
 * Trigger and motion follow CodeIsland's `slim-fork`, except for its 150 ms closing delay, which felt sluggish: the shape opens with a slight bounce and closes without one, while the content fades in a beat behind it and out well ahead of it.
-* Menu bar icons are located through Accessibility, because macOS 27 no longer gives them separate windows. Without that permission the island does not avoid them, and it never prompts for it. Next to a notch both indicators move to the left side when icons come too close; elsewhere the pill slides to the nearest gap.
+* Menu bar icons are located through Accessibility, because macOS 27 no longer gives them separate windows. Without that permission the island does not avoid them, and it never prompts for it. This only matters on displays without a notch, where the pill slides to the nearest gap; beside a notch the island extends to the left only.
 
 ### Collapsed State (Idle & Active)
 * **No sessions:** Completely hidden.
 * **Only resting sessions:** Nothing beside the notch (a 4 pt lip on displays without one); a push still opens the list.
-* **Active sessions:** Compact monochrome indicator flanking the notch (subtle activity pulse for `.thinking` + crisp `.primary` active count). The render server must run the pulse: SwiftUI's repeating animations cost 6–13% CPU here.
+* **Active sessions:** Compact monochrome indicator to the left of the notch: a dot with a subtle activity pulse for `.thinking`, then the active and total session counts as `2/4`. The render server must run the pulse: SwiftUI's repeating animations cost 6–13% CPU here.
 
 ### Expanded State (Inset Session List)
 * **Flat Inset List:** No nested card-inside-card boxes, no dashed dividers, no heavy borders.

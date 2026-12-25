@@ -45,14 +45,6 @@ struct VisualSnapshotTests {
         }
     }
 
-    @Test("collapsed next to menu bar icons")
-    func collapsedBlocked() throws {
-        try save(
-            collapsedIsland(PreviewFixtures.mixed, on: Self.notched, icons: [860...880]),
-            as: "collapsed-notch-blocked"
-        )
-    }
-
     @Test("expanded", arguments: Scene.allCases)
     func expanded(scene: Scene) throws {
         let viewModel = IslandViewModel(cards: scene.cards)
@@ -82,7 +74,7 @@ struct VisualSnapshotTests {
         let panel = NotchPanel(
             display: Self.notched,
             pointerLocation: { CGPoint(x: 756, y: 982) },
-            collapsedContent: { self.wing($0, viewModel) },
+            collapsedContent: { CollapsedNotchView(viewModel: viewModel) },
             expandedContent: { ExpandedSessionListView(viewModel: viewModel, onSelect: { _ in }) }
         )
         defer { panel.close() }
@@ -103,68 +95,84 @@ struct VisualSnapshotTests {
         #expect(IslandMetrics.listInset + IslandMetrics.rowPadding == NotchLayout.expandedBarPadding)
     }
 
+    @Test("draws the shell's edge only once, so its curves stay smooth")
+    func smoothEdges() throws {
+        let state = NotchState(display: Self.notched)
+        state.collapsedWidth = 36
+        let layout = state.layout
+        let frame = CGSize(width: 640, height: 100)
+        let shell = NotchShellView(
+            state: state,
+            collapsedContent: { Color.clear.frame(width: 36, height: 10) },
+            expandedContent: { EmptyView() },
+            onLayoutChange: { _ in }
+        )
+        let reference = layout.shape.fill(.black)
+            .frame(width: layout.size.width, height: layout.size.height)
+            .offset(x: layout.offsetX)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+
+        func pixels(_ view: some View) throws -> Data {
+            let renderer = ImageRenderer(content: view.frame(width: frame.width, height: frame.height).background(.white))
+            renderer.scale = 2
+            return try #require(renderer.cgImage?.dataProvider?.data) as Data
+        }
+        let (actual, expected) = (try pixels(shell), try pixels(reference))
+        #expect(actual.count == expected.count)
+        #expect(zip(actual, expected).allSatisfy { abs(Int($0) - Int($1)) <= 2 })
+    }
+
     // MARK: - Rendering
 
-    private func wing(_ side: NotchWing, _ viewModel: IslandViewModel) -> CollapsedNotchView {
-        CollapsedNotchView(viewModel: viewModel, part: side == .leading ? .activity : .count)
-    }
-
-    private func collapsedIsland(
-        _ cards: [SessionCard],
-        on display: DisplayGeometry,
-        icons: [ClosedRange<CGFloat>] = []
-    ) -> some View {
-        let viewModel = IslandViewModel(cards: cards)
+    private func collapsedIsland(_ cards: [SessionCard], on display: DisplayGeometry) -> some View {
+        let content = CollapsedNotchView(viewModel: IslandViewModel(cards: cards))
         let state = NotchState(display: display)
-        state.icons = icons
-        // The renderer never delivers geometry changes, so the wings are measured up front.
-        state.leadingWidth = NSHostingController(rootView: wing(.leading, viewModel)).view.fittingSize.width
-        state.trailingWidth = NSHostingController(rootView: wing(.trailing, viewModel)).view.fittingSize.width
-        return shell(state) { wing($0, viewModel) } content: { EmptyView() }
-            .frame(width: 400, height: 48)
-            .overlay(alignment: .top) {
-                // Marks where the hardware hides the island.
-                if let notch = display.notch {
-                    NotchShape(shoulder: 0, cornerRadius: 10)
-                        .stroke(.red, lineWidth: 0.5)
-                        .frame(width: notch.upperBound - notch.lowerBound, height: display.barHeight)
-                }
+        // The view is drawn before it could report any measurements.
+        state.collapsedWidth = NSHostingController(rootView: content).view.fittingSize.width
+        return NotchShellView(
+            state: state, collapsedContent: { content }, expandedContent: { EmptyView() }, onLayoutChange: { _ in }
+        )
+        .frame(width: 400, height: 48)
+        .overlay(alignment: .top) {
+            // Marks where the hardware hides the island.
+            if let notch = display.notch {
+                NotchShape(leadingShoulder: 0, trailingShoulder: 0, cornerRadius: 10)
+                    .stroke(.red, lineWidth: 0.5)
+                    .frame(width: notch.upperBound - notch.lowerBound, height: display.barHeight)
             }
+        }
     }
 
-    /// Composed from the shell's parts, because `ImageRenderer` cannot draw a scroll view.
+    /// Composed from the shell's parts to show the whole list without scrolling.
     private func expandedIsland(_ viewModel: IslandViewModel, content: some View) -> some View {
         let layout = NotchLayout.expanded(on: Self.notched, anchorX: 756, contentHeight: 0)
-        let shape = NotchShape(shoulder: layout.shoulder, cornerRadius: layout.cornerRadius)
         return VStack(spacing: 0) {
-            HStack {
-                wing(.leading, viewModel)
-                Spacer()
-                wing(.trailing, viewModel)
-            }
-            .padding(.horizontal, NotchLayout.expandedBarPadding)
-            .frame(height: Self.notched.barHeight)
+            HStack { CollapsedNotchView(viewModel: viewModel) }
+                .padding(.leading, layout.barPadding)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(height: Self.notched.barHeight)
             content
         }
         .frame(width: layout.size.width)
-        .background(shape.fill(.black))
+        .background(layout.shape.fill(.black))
         .environment(\.colorScheme, .dark)
         .padding([.horizontal, .bottom], 24)
     }
 
-    private func shell<Wing: View, Content: View>(
-        _ state: NotchState,
-        wing: @escaping (NotchWing) -> Wing,
-        content: @escaping () -> Content
-    ) -> some View {
-        NotchShellView(state: state, collapsedContent: wing, expandedContent: content, onLayoutChange: { _ in })
-    }
-
     private func save(_ view: some View, as name: String) throws {
         // A mid-gray desktop shows both the black shell and its rounded corners.
-        let renderer = ImageRenderer(content: view.background(Color(white: 0.55)))
-        renderer.scale = 2
-        try save(NSBitmapImageRep(cgImage: #require(renderer.cgImage)), as: name)
+        let view = NSHostingView(rootView: view.background(Color(white: 0.55)))
+        // `ImageRenderer` cannot draw AppKit views such as the pulsing dot. A window that is never
+        // shown can, at the display's resolution.
+        let window = NSWindow(contentRect: .zero, styleMask: .borderless, backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        window.contentView = view
+        window.setContentSize(view.fittingSize)
+        view.layoutSubtreeIfNeeded()
+        let image = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
+        view.cacheDisplay(in: view.bounds, to: image)
+        try save(image, as: name)
     }
 
     private func save(_ image: NSBitmapImageRep?, as name: String) throws {

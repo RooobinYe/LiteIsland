@@ -11,37 +11,26 @@ private let plain = DisplayGeometry(
 
 @Suite("NotchLayout")
 struct NotchLayoutTests {
-    @Test("covers exactly the physical notch while the wings are empty")
-    func emptyWingsOnNotch() {
-        let layout = NotchLayout.collapsed(on: notched, leading: 0, trailing: 0)
+    @Test("covers exactly the physical notch without collapsed content")
+    func emptyOnNotch() {
+        let layout = NotchLayout.collapsed(on: notched, contentWidth: 0)
         #expect(layout.size == CGSize(width: 185, height: 32))
         #expect(layout.anchorX == 756)
-        #expect(layout.shoulder == 0)
-    }
-
-    @Test("gives both wings the width of the wider one to stay centered on the notch")
-    func equalWings() throws {
-        let layout = NotchLayout.collapsed(on: notched, leading: 7, trailing: 14)
-        let wings = try #require(layout.wingWidths)
-        #expect(wings.leading == 34 && wings.trailing == 34)
-        #expect(layout.size.width == 253)
         #expect(layout.offsetX == 0)
+        #expect(layout.leadingShoulder == 0)
     }
 
-    @Test("moves both wings to the leading side when icons reach the notch")
-    func blockedTrailingWing() {
-        let layout = NotchLayout.collapsed(on: notched, leading: 7, trailing: 14, icons: [870...900])
-        #expect(layout.stacksWings)
-        // The island ends at the notch's trailing edge.
+    @Test("extends to the left of the notch only, away from menu bar icons")
+    func contentBesideNotch() {
+        let layout = NotchLayout.collapsed(on: notched, contentWidth: 35.3)
+        #expect(layout.size.width == 185 + CGFloat(56))
         #expect(layout.anchorX + layout.offsetX + layout.size.width / 2 == 848.5)
-
-        let clear = NotchLayout.collapsed(on: notched, leading: 7, trailing: 14, icons: [898...947])
-        #expect(!clear.stacksWings)
+        #expect(layout.trailingShoulder == 0)
     }
 
-    @Test("leaves only a thin lip on a display without a notch while the wings are empty")
-    func emptyWingsWithoutNotch() {
-        let layout = NotchLayout.collapsed(on: plain, leading: 0, trailing: 0)
+    @Test("leaves only a thin lip on a display without a notch or collapsed content")
+    func emptyWithoutNotch() {
+        let layout = NotchLayout.collapsed(on: plain, contentWidth: 0)
         #expect(layout.size.height == 4)
         #expect(layout.anchorX == plain.frame.midX)
     }
@@ -50,7 +39,7 @@ struct NotchLayoutTests {
     func slidesClearOfIcons() {
         let middle = plain.frame.midX
         let icons = [(middle - 10)...(middle + 60), (middle + 70)...(middle + 100)]
-        let layout = NotchLayout.collapsed(on: plain, leading: 7, trailing: 14, icons: icons)
+        let layout = NotchLayout.collapsed(on: plain, contentWidth: 35, icons: icons)
         #expect(layout.anchorX < middle)
         #expect(layout.anchorX + layout.size.width / 2 <= middle - 10)
     }
@@ -58,7 +47,7 @@ struct NotchLayoutTests {
     @Test("stays in the middle when no gap is close enough")
     func packedMenuBar() {
         let layout = NotchLayout.collapsed(
-            on: plain, leading: 7, trailing: 14, icons: [plain.frame.minX...plain.frame.maxX]
+            on: plain, contentWidth: 35, icons: [plain.frame.minX...plain.frame.maxX]
         )
         #expect(layout.anchorX == plain.frame.midX)
     }
@@ -71,7 +60,7 @@ struct NotchLayoutTests {
             let tall = NotchLayout.expanded(on: display, anchorX: display.frame.midX, contentHeight: 9_000)
             let panel = NotchLayout.panelFrame(on: display, anchorX: display.frame.midX)
             #expect(tall.size.height == panel.height)
-            #expect(tall.size.width + 2 * tall.shoulder <= panel.width)
+            #expect(tall.size.width + tall.leadingShoulder + tall.trailingShoulder <= panel.width)
             #expect(panel.maxY == display.frame.maxY)
             #expect(display.frame.contains(panel))
         }
