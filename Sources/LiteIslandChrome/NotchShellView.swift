@@ -14,10 +14,13 @@ final class NotchState {
         self.display = display
     }
 
+    var collapsedLayout: NotchLayout {
+        .collapsed(on: display, contentWidth: collapsedWidth, icons: icons)
+    }
+
     var layout: NotchLayout {
-        let collapsed = NotchLayout.collapsed(on: display, contentWidth: collapsedWidth, icons: icons)
-        guard isExpanded else { return collapsed }
-        return .expanded(on: display, anchorX: collapsed.anchorX, contentHeight: contentHeight)
+        guard isExpanded else { return collapsedLayout }
+        return .expanded(on: display, anchorX: collapsedLayout.anchorX, contentHeight: contentHeight)
     }
 }
 

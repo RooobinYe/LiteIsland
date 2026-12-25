@@ -37,10 +37,23 @@ private final class IslandWindow: NSPanel {
     }
 }
 
-/// Hosts the island and reports pointer movement over its visible part only.
+/// Receives the island's tracking events.
+///
+/// Must not be the view itself: SwiftUI tracks the pointer across the entire panel for its own
+/// hover effects, and those events reach every superview through the responder chain. They would
+/// open the island from anywhere along the panel's width.
+private final class PointerObserver: NSResponder {
+    var onMoved: (() -> Void)?
+    var onExited: (() -> Void)?
+
+    override func mouseEntered(with event: NSEvent) { onMoved?() }
+    override func mouseMoved(with event: NSEvent) { onMoved?() }
+    override func mouseExited(with event: NSEvent) { onExited?() }
+}
+
+/// Hosts the island and tracks the pointer over its visible part only.
 private final class IslandTrackingView: NSView {
-    var onPointerMoved: (() -> Void)?
-    var onPointerExited: (() -> Void)?
+    let pointer = PointerObserver()
 
     /// The island itself, without the panel's transparent surroundings.
     var islandRect: CGRect = .zero {
@@ -55,13 +68,9 @@ private final class IslandTrackingView: NSView {
         addTrackingArea(NSTrackingArea(
             rect: islandRect,
             options: [.mouseEnteredAndExited, .mouseMoved, .activeAlways],
-            owner: self
+            owner: pointer
         ))
     }
-
-    override func mouseEntered(with event: NSEvent) { onPointerMoved?() }
-    override func mouseMoved(with event: NSEvent) { onPointerMoved?() }
-    override func mouseExited(with event: NSEvent) { onPointerExited?() }
 }
 
 /// The island on a single display.
@@ -69,9 +78,6 @@ private final class IslandTrackingView: NSView {
 final class NotchPanel<Collapsed: View, Expanded: View> {
     /// The pointer stops on the top pixel row, which can land at 0 or 1 depending on rounding.
     private static var edgeBand: CGFloat { 2 }
-    /// Width of the part of the edge that opens the island, centered on the notch. Narrower than
-    /// the island, so that aiming for a menu nearby does not open it.
-    private static var triggerWidth: CGFloat { 120 }
 
     let state: NotchState
     private let window = IslandWindow()
@@ -99,8 +105,8 @@ final class NotchPanel<Collapsed: View, Expanded: View> {
         hostingView.sizingOptions = []
         hostingView.autoresizingMask = [.width, .height]
         trackingView.addSubview(hostingView)
-        trackingView.onPointerMoved = { [weak self] in self?.pointerMoved(to: pointerLocation()) }
-        trackingView.onPointerExited = { [weak self] in self?.pointerExited() }
+        trackingView.pointer.onMoved = { [weak self] in self?.pointerMoved(to: pointerLocation()) }
+        trackingView.pointer.onExited = { [weak self] in self?.pointerExited() }
         window.contentView = trackingView
         apply(state.layout)
     }
@@ -119,11 +125,13 @@ final class NotchPanel<Collapsed: View, Expanded: View> {
         window.close()
     }
 
+    /// The view containing the island and its transparent surroundings.
+    var contentView: NSView { trackingView }
+
     /// Draws the panel's current content, for visual snapshots.
     func renderContent() -> NSBitmapImageRep? {
-        guard let view = window.contentView,
-              let image = view.bitmapImageRepForCachingDisplay(in: view.bounds)
-        else { return nil }
+        let view = contentView
+        guard let image = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return nil }
         view.cacheDisplay(in: view.bounds, to: image)
         return image
     }
@@ -145,13 +153,14 @@ final class NotchPanel<Collapsed: View, Expanded: View> {
 
     // MARK: - Pointer
 
-    /// Expands when the pointer arrives at the top screen edge near the notch. Merely crossing the island on
+    /// Expands when the pointer arrives at the top screen edge, exactly within the width that the
+    /// collapsed island currently occupies. Merely crossing the island on
     /// the way to the menu bar does nothing.
     /// - Parameter location: In global AppKit coordinates.
     func pointerMoved(to location: CGPoint) {
         let wasOnTrigger = isPointerOnTrigger
         isPointerOnTrigger = state.display.frame.maxY - location.y < Self.edgeBand
-            && abs(location.x - state.layout.anchorX) <= Self.triggerWidth / 2
+            && state.collapsedLayout.horizontalRange.contains(location.x)
         if isPointerOnTrigger, !wasOnTrigger { expand() }
     }
 

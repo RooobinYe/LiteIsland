@@ -39,10 +39,26 @@ struct NotchPanelTests {
         #expect(panel.state.isExpanded)
     }
 
-    @Test("opens only near the middle of the notch", arguments: [(690, false), (700, true), (812, true), (822, false)])
-    func triggerWidth(x: CGFloat, opens: Bool) {
+    /// The notch spans 663.5...848.5; 36 points of content widen the island by 56 to the left.
+    @Test("opens exactly across the visible width of the collapsed island", arguments: [
+        (0, 663, false), (0, 664, true), (0, 848, true), (0, 849, false),
+        (36, 607, false), (36, 608, true), (36, 848, true), (36, 849, false),
+    ] as [(CGFloat, CGFloat, Bool)])
+    func triggerWidth(contentWidth: CGFloat, x: CGFloat, opens: Bool) {
+        panel.state.collapsedWidth = contentWidth
         panel.pointerMoved(to: CGPoint(x: x, y: 982))
         #expect(panel.state.isExpanded == opens)
+    }
+
+    @Test("ignores pointer events that SwiftUI tracks across the entire panel")
+    func forwardedEvents() throws {
+        let event = try #require(NSEvent.mouseEvent(
+            with: .mouseMoved, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0,
+            context: nil, eventNumber: 0, clickCount: 0, pressure: 0
+        ))
+        // Unhandled events travel from the hosting view up to the panel's content view.
+        try #require(panel.contentView.subviews.first).mouseMoved(with: event)
+        #expect(!panel.state.isExpanded)
     }
 
     @Test("shrinks back to the bare notch when the collapsed content becomes empty")

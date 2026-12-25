@@ -53,6 +53,12 @@ struct NotchLayout: Equatable, Sendable {
     /// Space between the island's left edge and the collapsed content.
     var barPadding: CGFloat
 
+    /// The island's visible extent in global x coordinates, without the shoulders.
+    var horizontalRange: ClosedRange<CGFloat> {
+        let center = anchorX + offsetX
+        return (center - size.width / 2)...(center + size.width / 2)
+    }
+
     var shape: NotchShape {
         NotchShape(
             leadingShoulder: leadingShoulder, trailingShoulder: trailingShoulder, cornerRadius: cornerRadius
