@@ -97,13 +97,43 @@ final class ClaudeInstallerTests {
         #expect(try run(try #require(hooks()["Stop"])).output == "new\n")
     }
 
-    @Test("a folder that is not LiteIsland's is never removed")
-    func foreignFolder() throws {
-        let manifest = plugin.appending(path: ".claude-plugin/plugin.json")
-        try FileManager.default.createDirectory(at: manifest.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try Data(#"{"name":"someone-else"}"#.utf8).write(to: manifest)
+    private func add(_ content: String, to path: String) throws {
+        let file = plugin.appending(path: path)
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(content.utf8).write(to: file)
+    }
+
+    @Test("a folder with someone else's files is neither taken over nor removed", arguments: [
+        ("SKILL.md", "Mine"), (".claude-plugin/plugin.json", #"{"name":"someone-else"}"#), ("hooks/hooks.json", "{}"),
+    ])
+    func foreignFolder(path: String, content: String) throws {
+        try add(content, to: path)
+        let before = try files(in: home)
+        #expect(throws: (any Error).self) { try installer.install() }
         try installer.uninstall()
-        #expect(FileManager.default.fileExists(atPath: manifest.path(percentEncoded: false)))
+        #expect(try files(in: home) == before)
+        #expect(try String(contentsOf: plugin.appending(path: path), encoding: .utf8) == content)
+    }
+
+    @Test("disconnecting keeps files that were added later")
+    func addedFiles() throws {
+        try installer.install()
+        try add("Mine", to: "SKILL.md")
+        try installer.install()
+        try installer.uninstall()
+        #expect(try files(in: plugin) == ["SKILL.md"])
+        #expect(!installer.isInstalled)
+    }
+
+    @Test("an empty folder and an interrupted installation can be completed")
+    func incomplete() throws {
+        try FileManager.default.createDirectory(at: plugin.appending(path: "hooks"), withIntermediateDirectories: true)
+        try installer.install()
+        try FileManager.default.removeItem(at: plugin.appending(path: "hooks"))
+        try installer.install()
+        #expect(try hooks()["Stop"] != nil)
+        try installer.uninstall()
+        #expect(!FileManager.default.fileExists(atPath: plugin.path(percentEncoded: false)))
     }
 
     @Test("without a bridge, connecting fails and does not look connected")

@@ -48,10 +48,21 @@ public final class NotchPanelController<Collapsed: View, Expanded: View, Notice:
     ///
     /// - Parameter prepare: Called right before, unless the user is already looking at an island.
     public func showNotice(for duration: Duration, prepare: () -> Void) {
-        guard isPresented, panels.values.allSatisfy(\.canShowNotice),
-              let panel = panels.values.first(where: { $0.state.display.frame.contains(NSEvent.mouseLocation) })
-                ?? panels.values.first
+        guard isPresented else { return }
+        Self.showNotice(for: duration, on: Array(panels.values), pointer: NSEvent.mouseLocation, prepare: prepare)
+    }
+
+    static func showNotice(
+        for duration: Duration,
+        on panels: [NotchPanel<Collapsed, Expanded, Notice>],
+        pointer: CGPoint,
+        prepare: () -> Void
+    ) {
+        guard panels.allSatisfy(\.canShowNotice),
+              let panel = panels.first(where: { $0.state.display.frame.contains(pointer) }) ?? panels.first
         else { return }
+        // All displays share the content, so an earlier notice elsewhere would show the new one too.
+        for other in panels where other !== panel { other.dismissNotice() }
         prepare()
         panel.showNotice(for: duration)
     }

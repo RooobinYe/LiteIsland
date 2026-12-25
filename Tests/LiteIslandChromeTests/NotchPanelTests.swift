@@ -155,6 +155,32 @@ struct NotchPanelTests {
         #expect(panel.state.mode == .expanded)
     }
 
+    @Test("only one display shows a notice, and none does while the user looks at an island")
+    func severalDisplays() {
+        var pointer = CGPoint(x: 100, y: 100)
+        let first = panel { pointer }
+        let second = NotchPanel(
+            display: DisplayGeometry(frame: CGRect(x: 1512, y: 0, width: 1920, height: 1080), barHeight: 24),
+            pointerLocation: { pointer },
+            collapsedContent: { EmptyView() }, expandedContent: { EmptyView() }, noticeContent: { Color.clear }
+        )
+        defer { [first, second].forEach { $0.close() } }
+        var shown = 0
+        func show() {
+            NotchPanelController.showNotice(for: .seconds(5), on: [first, second], pointer: pointer) { shown += 1 }
+        }
+        show()
+        #expect(first.state.mode == .notice && second.state.mode == .collapsed)
+        pointer = CGPoint(x: 2000, y: 100)
+        show()
+        #expect(first.state.mode == .collapsed && second.state.mode == .notice)
+        #expect(shown == 2)
+
+        first.expand()
+        show()
+        #expect(first.state.mode == .expanded && shown == 2)
+    }
+
     @Test("stays open while the pointer moves around inside")
     func movingInside() async throws {
         panel.pointerMoved(to: CGPoint(x: 756, y: 982))

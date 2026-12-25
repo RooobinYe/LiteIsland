@@ -79,7 +79,7 @@ final class IslandCoordinator {
         self.notch = notch
 
         Task { [viewModel, hub] in
-            await viewModel.follow(hub) { card in
+            await viewModel.follow(hub.stream().droppingRested()) { card in
                 // The first session of all may be the one that has just finished.
                 notch.isPresented = true
                 notch.showNotice(for: Self.noticeDuration) { viewModel.notice = card }

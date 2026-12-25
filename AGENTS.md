@@ -11,7 +11,7 @@ Before making architectural, behavioral, UI, or permission-related changes in th
 ## Non-Negotiable Engineering Rules
 
 - **Zero agent-specific logic in `LiteIslandCore`, `LiteIslandChrome`, or `LiteIslandUI`.** Every agent quirk lives exclusively inside its own provider under `Sources/LiteIslandProviders/<Agent>/`.
-- **Provider-owned state machines only.** Providers consume raw events internally and publish immutable `[SessionCard]` snapshots via `AsyncStream`. `SessionHub` only merges and sorts snapshots, and drops sessions that have rested for 30 minutes.
+- **Provider-owned state machines only.** Providers consume raw events internally and publish immutable `[SessionCard]` snapshots via `AsyncStream`. `SessionHub` only merges and sorts snapshots.
 - **Pure event-driven ownership.** Never add background discovery polling alongside hooks for the same agent. Transcript/JSONL files are read-only tail-window enrichment, never session-lifecycle authorities.
 - **Fire-and-forget bridge (`< 5 ms`).** `liteisland-bridge` must never block waiting for UI or fail an agent hook; on any IPC error it exits `0` silently.
 - **Capture focus context at hook time.** Collect terminal / tmux / Ghostty / PID routing metadata inside the bridge when the hook fires, rather than guessing later on click.

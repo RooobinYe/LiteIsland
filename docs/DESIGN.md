@@ -49,7 +49,7 @@ LiteIsland follows **macOS 26+ Human Interface Guidelines (HIG)** with zero cust
 * When a session finishes its turn, successfully or not, the island opens by itself with only that session and at most **10 lines** of its reply as compact Markdown (links are plain text, so clicks always route to `FocusRouter`). A turn that the user interrupted opens nothing.
 * **Code blocks** have no box around them. The font and the colors set them apart. Common languages are colored by a small highlighter of our own, in soft colors that avoid the yellow and red of the phases; code without a known language stays plain. A library is not worth it for 10 lines, since most run a JavaScript engine.
 * It closes after 8 seconds, or as soon as the session goes on. While the pointer is inside it stays open, and it closes once the pointer leaves. Pushing the top edge turns it into the full list.
-* It appears only on the display with the pointer, and never replaces what the user is looking at: an open list, or a notice under the pointer.
+* It appears only on the display with the pointer, where it takes over from a notice on another display. If the rest of the reply arrives late, it is filled in. It never replaces what the user is looking at: an open list, or a notice under the pointer.
 
 ---
 

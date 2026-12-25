@@ -35,6 +35,8 @@ public struct ClaudeInstaller: AgentInstaller {
     }
 
     private var manifest: URL { plugin.appending(path: ".claude-plugin/plugin.json") }
+    private var hooks: URL { plugin.appending(path: "hooks/hooks.json") }
+    private var installedBridge: URL { plugin.appending(path: "hooks/\(Self.bridgeName)") }
 
     public var isAgentPresent: Bool { FileManager.default.fileExists(atPath: configuration.path(percentEncoded: false)) }
 
@@ -47,27 +49,56 @@ public struct ClaudeInstaller: AgentInstaller {
     }
 
     /// Also brings an existing installation up to date.
+    ///
+    /// - Throws: Without touching anything if the folder holds files that are not LiteIsland's.
     public func install() throws {
-        let hooks = plugin.appending(path: "hooks", directoryHint: .isDirectory)
-        for folder in [manifest.deletingLastPathComponent(), hooks] {
-            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let bridge = try Data(contentsOf: bridge)
+        guard isInstalled || isVacant else {
+            throw CocoaError(.fileWriteFileExists, userInfo: [NSURLErrorKey: plugin])
         }
+        for file in [manifest, hooks] {
+            try FileManager.default.createDirectory(
+                at: file.deletingLastPathComponent(), withIntermediateDirectories: true
+            )
+        }
+        // The manifest comes first, because it tells whose folder this is, even if the rest fails.
         // The hooks come last, so that they never point to a bridge that is not there yet.
-        try Self.write(Data(contentsOf: bridge), to: hooks.appending(path: Self.bridgeName), permissions: 0o755)
         try Self.write(Self.json([
             "name": Self.name,
             "version": "1.0.0",
             "description": "Shows Claude sessions in the notch with LiteIsland. Managed by the app.",
         ]), to: manifest)
-        try Self.write(Self.json(["hooks": Self.hooks]), to: hooks.appending(path: "hooks.json"))
+        try Self.write(bridge, to: installedBridge, permissions: 0o755)
+        try Self.write(Self.json(["hooks": Self.hookDefinitions]), to: hooks)
     }
 
     public func uninstall() throws {
         guard isInstalled else { return }
-        try FileManager.default.removeItem(at: plugin)
+        // In reverse, so that an interrupted removal can be repeated.
+        for file in [hooks, installedBridge, manifest] {
+            do {
+                try FileManager.default.removeItem(at: file)
+            } catch CocoaError.fileNoSuchFile {}
+        }
+        // Fails for a folder that is not empty, and thereby keeps whatever else the user put there.
+        for folder in [hooks.deletingLastPathComponent(), manifest.deletingLastPathComponent(), plugin] {
+            rmdir(folder.path(percentEncoded: false))
+        }
     }
 
-    private static var hooks: [String: Any] {
+    /// Whether there are no files in the folder yet, if it exists at all.
+    private var isVacant: Bool {
+        let path = plugin.path(percentEncoded: false)
+        guard FileManager.default.fileExists(atPath: path) else { return true }
+        guard let contents = try? FileManager.default.subpathsOfDirectory(atPath: path) else { return false }
+        return contents.allSatisfy { item in
+            var isFolder: ObjCBool = false
+            let exists = FileManager.default.fileExists(atPath: "\(path)/\(item)", isDirectory: &isFolder)
+            return exists && isFolder.boolValue || item.hasSuffix(".DS_Store")
+        }
+    }
+
+    private static var hookDefinitions: [String: Any] {
         Dictionary(uniqueKeysWithValues: ClaudeHook.installed.map { hook in
             (hook.rawValue, [["hooks": [["type": "command", "command": command(for: hook), "timeout": 5]]]])
         })

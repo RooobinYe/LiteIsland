@@ -28,7 +28,7 @@ struct IslandViewModelTests {
     func followsHub() async {
         let hub = SessionHub()
         let viewModel = IslandViewModel()
-        let following = Task { await viewModel.follow(hub) }
+        let following = Task { await viewModel.follow(hub.stream()) }
         defer { following.cancel() }
 
         let cards = PreviewFixtures.thinking
@@ -43,7 +43,7 @@ struct IslandViewModelTests {
         let hub = SessionHub()
         let viewModel = IslandViewModel()
         var finished: [SessionCard] = []
-        let following = Task { await viewModel.follow(hub) { finished.append($0) } }
+        let following = Task { await viewModel.follow(hub.stream()) { finished.append($0) } }
         defer { following.cancel() }
         func update(_ phase: SessionPhase, reply: String, finishedAt: Date? = nil) async -> SessionCard {
             let card = SessionCard(
@@ -60,11 +60,14 @@ struct IslandViewModelTests {
         #expect(finished == [first])
         viewModel.notice = first
         #expect(viewModel.isNoticeCurrent)
-        _ = await update(.done, reply: "3", finishedAt: Date(timeIntervalSince1970: 1))
+        // The rest of the reply arrives later. It belongs into the same notice.
+        let completed = await update(.done, reply: "3", finishedAt: Date(timeIntervalSince1970: 1))
         #expect(finished.count == 1)
+        #expect(viewModel.notice == completed)
 
         _ = await update(.thinking, reply: "4")
         #expect(!viewModel.isNoticeCurrent)
+        #expect(viewModel.notice == completed)
         _ = await update(.done, reply: "interrupted")
         #expect(finished.count == 1)
         let failed = await update(.error, reply: "5", finishedAt: Date(timeIntervalSince1970: 2))
