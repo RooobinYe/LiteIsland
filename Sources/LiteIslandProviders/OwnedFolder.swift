@@ -32,6 +32,7 @@ struct OwnedFolder {
                 at: file.deletingLastPathComponent(), withIntermediateDirectories: true
             )
             try AtomicFile.write(content.data, to: file, permissions: content.permissions)
+            for leftover in leftovers(of: file) { try Self.remove(leftover) }
         }
     }
 
@@ -40,16 +41,26 @@ struct OwnedFolder {
         // The mark goes last, so that an interrupted removal can be repeated.
         for path in files.reversed() {
             let file = url.appending(path: path)
-            for file in [AtomicFile.temporary(for: file), file] {
-                do {
-                    try FileManager.default.removeItem(at: file)
-                } catch CocoaError.fileNoSuchFile {}
-            }
+            for file in leftovers(of: file) + [file] { try Self.remove(file) }
         }
         // Fails for a folder that is not empty, and thereby keeps whatever else the user put there.
         let folders = Set(files.map { url.appending(path: $0).deletingLastPathComponent().path(percentEncoded: false) })
         for folder in folders.sorted(by: >) { rmdir(folder) }
         rmdir(url.path(percentEncoded: false))
+    }
+
+    /// What an interrupted installation may leave behind, also one by an earlier version.
+    private func leftovers(of file: URL) -> [URL] {
+        [
+            AtomicFile.temporary(for: file),
+            file.deletingLastPathComponent().appending(path: ".\(file.lastPathComponent).new"),
+        ]
+    }
+
+    private static func remove(_ file: URL) throws {
+        do {
+            try FileManager.default.removeItem(at: file)
+        } catch CocoaError.fileNoSuchFile {}
     }
 
     /// Whether there are no files in the folder yet, if it exists at all. An installation that was
@@ -58,10 +69,10 @@ struct OwnedFolder {
         let root = url.path(percentEncoded: false)
         guard FileManager.default.fileExists(atPath: root) else { return true }
         guard let paths = try? FileManager.default.subpathsOfDirectory(atPath: root) else { return false }
-        let temporary = AtomicFile.temporary(for: mark).lastPathComponent
+        let ignored = [".DS_Store"] + leftovers(of: mark).map(\.lastPathComponent)
         return paths.allSatisfy { path in
             let item = url.appending(path: path)
-            if [".DS_Store", temporary].contains(item.lastPathComponent) { return true }
+            if ignored.contains(item.lastPathComponent) { return true }
             // Does not follow links.
             let type = try? FileManager.default.attributesOfItem(atPath: item.path(percentEncoded: false))[.type]
             return type as? FileAttributeType == .typeDirectory

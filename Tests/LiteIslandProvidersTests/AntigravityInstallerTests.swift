@@ -113,8 +113,12 @@ final class AntigravityInstallerTests {
         #expect(!installer.isInstalled)
     }
 
+    /// Earlier versions wrote to `.new` files.
     @Test("an interrupted installation can be completed or removed", arguments: [
-        [], [".plugin.json.liteisland"], ["plugin.json", ".liteisland-bridge.liteisland"], ["plugin.json", "liteisland-bridge", ".hooks.json.liteisland"],
+        [], [".plugin.json.liteisland"], ["plugin.json", ".liteisland-bridge.liteisland"],
+        ["plugin.json", "liteisland-bridge", ".hooks.json.liteisland"],
+        [".plugin.json.new"], ["plugin.json", ".liteisland-bridge.new"],
+        ["plugin.json", "liteisland-bridge", ".hooks.json.new"],
     ])
     func interrupted(files: [String]) throws {
         let manifest = #"{"name":"liteisland","managedBy":"com.rooobinye.liteisland"}"#

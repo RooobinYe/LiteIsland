@@ -72,7 +72,7 @@ final class PiInstallerTests {
         #expect(try contents() == before)
     }
 
-    @Test("a link is not followed to someone else's file", arguments: ["index.ts", ".index.ts.liteisland"])
+    @Test("a link is not followed to someone else's file", arguments: ["index.ts", ".index.ts.liteisland", ".index.ts.new"])
     func foreignLink(name: String) throws {
         let target = home.appending(path: "notes.txt")
         try add("Mine", to: target)
@@ -93,7 +93,10 @@ final class PiInstallerTests {
         #expect(!installer.isInstalled)
     }
 
-    @Test("an empty folder and an interrupted installation can be completed", arguments: [nil, ".index.ts.liteisland", ".DS_Store"])
+    /// Earlier versions wrote to `.new` files.
+    @Test("an empty folder and an interrupted installation can be completed", arguments: [
+        nil, ".index.ts.liteisland", ".index.ts.new", ".DS_Store",
+    ])
     func incomplete(leftover: String?) throws {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         if let leftover { try add("// Lite", to: folder.appending(path: leftover)) }
@@ -102,5 +105,7 @@ final class PiInstallerTests {
         #expect(try String(contentsOf: file, encoding: .utf8) == PiExtension.source)
         try installer.uninstall()
         #expect(!installer.isInstalled)
+        // Finder's file is not LiteIsland's to remove.
+        #expect(FileManager.default.fileExists(atPath: folder.path(percentEncoded: false)) == (leftover == ".DS_Store"))
     }
 }

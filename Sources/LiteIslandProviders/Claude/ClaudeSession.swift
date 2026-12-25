@@ -19,10 +19,11 @@ struct ClaudeSession: AgentSession {
     private var finishedAt: Date?
 
     init?(startingWith event: ClaudeEvent) {
-        // The main conversation may long be at rest, and its next event brings the card.
-        guard event.subagentID == nil else { return nil }
         switch event.hook {
-        case .prompt, .toolBatch, .permission, .question, .stop, .failure: break
+        case .permission, .question: break
+        // The work of a subagent alone says nothing about the main conversation, whose next event
+        // brings the card.
+        case .prompt, .toolBatch, .stop, .failure: guard event.subagentID == nil else { return nil }
         case .sessionStart, .answer, .interrupt, .sessionEnd: return nil
         }
         id = event.sessionID

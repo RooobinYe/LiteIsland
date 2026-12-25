@@ -89,6 +89,17 @@ struct ClaudeSessionTests {
         #expect(event.focusTarget == .desktopApp(bundleIdentifier: "com.anthropic.claudefordesktop"))
     }
 
+    @Test("a subagent of an unknown conversation brings a card only when it waits for the user", arguments: [
+        (ClaudeHook.permission, ClaudeHook.toolBatch), (.question, .answer),
+    ])
+    func joinedDuringSubagent(asks: ClaudeHook, goesOn: ClaudeHook) throws {
+        #expect(ClaudeSession(startingWith: try event(goesOn, ["agent_id": "a"])) == nil)
+        var session = try #require(ClaudeSession(startingWith: event(asks, ["agent_id": "a"])))
+        #expect(session.phase == .waiting)
+        session.apply(try event(goesOn, ["agent_id": "a"]))
+        #expect(session.phase == .thinking)
+    }
+
     @Test("the approval of one subagent does not hide that another one is waiting")
     func parallelQuestions() throws {
         var session = try #require(ClaudeSession(startingWith: event(.prompt)))

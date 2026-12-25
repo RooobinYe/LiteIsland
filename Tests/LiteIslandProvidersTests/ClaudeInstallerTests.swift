@@ -138,8 +138,10 @@ final class ClaudeInstallerTests {
         #expect(!FileManager.default.fileExists(atPath: plugin.path(percentEncoded: false)))
     }
 
+    /// Earlier versions wrote to `.new` files.
     @Test("an installation that was interrupted while writing can be completed", arguments: [
         ".claude-plugin/.plugin.json.liteisland", "hooks/.liteisland-bridge.liteisland", "hooks/.hooks.json.liteisland",
+        ".claude-plugin/.plugin.json.new", "hooks/.liteisland-bridge.new", "hooks/.hooks.json.new",
     ])
     func interrupted(leftover: String) throws {
         if !leftover.contains("plugin.json") { try installer.install() }
