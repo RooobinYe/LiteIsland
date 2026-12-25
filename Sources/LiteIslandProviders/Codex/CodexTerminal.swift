@@ -24,10 +24,17 @@ struct CodexTerminal: Equatable {
     static func choose(
         from terminals: [CodexTerminal], cwd: String?, current: CodexTerminal?, promptDate: Date?
     ) -> CodexTerminal? {
-        let byInput = terminals.sorted { $0.lastInput > $1.lastInput }
-        if let promptDate, let latest = byInput.first, abs(latest.lastInput.timeIntervalSince(promptDate)) < 1 {
-            return latest
+        if let promptDate {
+            // The user may have typed on since, there or elsewhere.
+            let recent = terminals.filter { abs($0.lastInput.timeIntervalSince(promptDate)) < 1 }
+            func latest(of terminals: [CodexTerminal]) -> CodexTerminal? {
+                terminals.filter { $0.lastInput <= promptDate }.max { $0.lastInput < $1.lastInput }
+                    ?? terminals.min { $0.lastInput < $1.lastInput }
+            }
+            if let terminal = recent.first(where: { $0.pid == current?.pid })
+                ?? latest(of: recent.filter { $0.cwd == cwd }) ?? latest(of: recent) { return terminal }
         }
+        let byInput = terminals.sorted { $0.lastInput > $1.lastInput }
         // A prompt that had to wait in a queue is sent without a keystroke.
         if let current = byInput.first(where: { $0.pid == current?.pid }) { return current }
         let sameFolder = byInput.filter { $0.cwd == cwd }

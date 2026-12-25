@@ -24,6 +24,9 @@ struct CodexSession {
     var terminal: CodexTerminal?
     private(set) var transcriptPath: String?
     private(set) var turnID: String?
+    /// Turns that were interrupted or followed by another one. Their hooks may still be on their way.
+    /// `Stop` alone does not close a turn, because the hook of another app can make Codex continue it.
+    private var closedTurns: Set<String> = []
     private var title = "Codex"
     private var model: String?
     private var exchange = SessionExchange()
@@ -35,12 +38,15 @@ struct CodexSession {
     /// Who asks for the user: subagents by ID, and the main conversation as "".
     private var approvals: Set<String> = []
     private var questions: Set<String> = []
-    /// Codex can let a model decide on approvals. The hook fires all the same.
+    /// Codex can let a model decide on approvals. The hook fires all the same. Only known for a turn
+    /// once it has been read from the transcript, and until then the user is asked.
     private var approvesAutomatically = false
     private var finishedAt: Date?
 
     /// - Returns: `nil` for events that are no activity in a conversation LiteIsland does not know yet.
     init?(startingWith event: CodexEvent) {
+        // The main conversation may long be at rest, and its next event brings the card.
+        guard event.subagentID == nil else { return nil }
         switch event.hook {
         case .request where event.requestKind != .sampling: return nil
         case .prompt, .question, .permission, .request, .stop: break
@@ -75,6 +81,7 @@ struct CodexSession {
     }
 
     mutating func apply(_ event: CodexEvent) {
+        guard concernsCurrentTurn(event) else { return }
         let previousPhase = phase
         hostPID = event.hostPID ?? hostPID
         title = event.title ?? title
@@ -95,12 +102,25 @@ struct CodexSession {
         if phase != previousPhase { updatedAt = event.date }
     }
 
+    private func concernsCurrentTurn(_ event: CodexEvent) -> Bool {
+        // Subagents have turns of their own.
+        guard event.subagentID == nil, let id = event.turnID else { return true }
+        // Compacting an idle session has a turn ID, but is no turn to the user.
+        if event.requestKind != .sampling { return id == turnID }
+        // The reply of an interrupted turn may still arrive.
+        return !closedTurns.contains(id) || (id == turnID && event.hook == .stop)
+    }
+
     /// Subagents work on their own and never continue the main conversation by themselves.
     private mutating func applyToTurn(_ event: CodexEvent) {
         let isLate = !turn.isActive && event.turnID == turnID
         model = event.model ?? model
         transcriptPath = event.transcriptPath ?? transcriptPath
-        turnID = event.turnID ?? turnID
+        if let id = event.turnID, id != turnID {
+            if let turnID { closedTurns.insert(turnID) }
+            turnID = id
+            approvesAutomatically = false
+        }
         switch event.hook {
         case .prompt:
             approvals = []
@@ -130,6 +150,7 @@ struct CodexSession {
             outcome = nil
             turn = .done
             finishedAt = nil
+            if let turnID { closedTurns.insert(turnID) }
         case .permission, .question, .sessionEnd:
             break
         }

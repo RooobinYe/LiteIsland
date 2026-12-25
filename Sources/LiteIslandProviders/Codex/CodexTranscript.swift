@@ -5,13 +5,13 @@ enum CodexTranscript {
     struct Excerpt: Equatable {
         var prompt: String?
         var reply: String?
-        /// Whether a model decides on approvals instead of the user.
+        /// Whether a model decides on approvals in the current turn instead of the user.
         var approvesAutomatically: Bool?
     }
 
     private static let windowSize: UInt64 = 256 * 1024
 
-    /// - Parameter turnID: The current turn. Text from earlier turns is left out.
+    /// - Parameter turnID: The current turn. Whatever belongs to earlier turns is left out.
     @concurrent
     static func read(path: String, turnID: String?) async -> Excerpt {
         guard let file = FileHandle(forReadingAtPath: path) else { return Excerpt() }
@@ -27,9 +27,13 @@ enum CodexTranscript {
         var excerpt = Excerpt()
         for line in window.split(separator: UInt8(ascii: "\n")).reversed() {
             guard let entry = try? JSONDecoder().decode(Entry.self, from: line) else { continue }
-            if excerpt.approvesAutomatically == nil,
-               let reviewer = entry.payload.approvals_reviewer ?? entry.payload.thread_settings?.approvals_reviewer {
-                excerpt.approvesAutomatically = reviewer != "user"
+            if excerpt.approvesAutomatically == nil {
+                if let turnID, entry.payload.turn_id == turnID, let reviewer = entry.payload.approvals_reviewer {
+                    excerpt.approvesAutomatically = reviewer != "user"
+                } else if entry.payload.thread_settings?.approvals_reviewer == "user" {
+                    // Meant for later turns, but the running one may follow. Rather ask once too often.
+                    excerpt.approvesAutomatically = false
+                }
             }
             if let turnID, let item = entry.payload.item, entry.payload.turn_id == turnID {
                 switch item.type {

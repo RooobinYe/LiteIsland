@@ -192,6 +192,33 @@ struct CodexProviderTests {
         #expect(choose(promptDate: nil) == nil)
     }
 
+    @Test("which terminal a prompt came from if several were typed in around that time")
+    func chooseAmongRecentTerminals() {
+        let date = Date(timeIntervalSince1970: 50)
+        func choose(_ inputs: [TimeInterval], folders: [String], current: Int32? = nil) -> Int32? {
+            let terminals = zip(inputs, folders).enumerated().map { index, terminal in
+                CodexTerminal(
+                    pid: Int32(index + 1), tty: "/dev/ttys00\(index)", cwd: terminal.1, bundleIdentifier: nil,
+                    lastInput: date + terminal.0
+                )
+            }
+            let current = terminals.first { $0.pid == current }
+            return CodexTerminal.choose(from: terminals, cwd: "/demo", current: current, promptDate: date)?.pid
+        }
+        // The user moves on to another terminal right after sending the prompt.
+        #expect(choose([-0.1, 0.01], folders: ["/demo", "/other"], current: 1) == 1)
+        #expect(choose([-0.1, 0.01], folders: ["/demo", "/other"]) == 1)
+        #expect(choose([-0.1, 0.01], folders: ["/demo", "/demo"]) == 1)
+        #expect(choose([-0.1, 0.01], folders: ["/other", "/other"]) == 1)
+        #expect(choose([-0.3, -0.1], folders: ["/demo", "/demo"]) == 2)
+        #expect(choose([-0.3, -0.1], folders: ["/demo", "/demo"], current: 1) == 1)
+        // The user goes on typing in the right one.
+        #expect(choose([0.2, -5], folders: ["/demo", "/demo"]) == 1)
+        #expect(choose([0.2, -0.1], folders: ["/demo", "/other"], current: 1) == 1)
+        // The conversation was resumed in another terminal.
+        #expect(choose([-5, -0.1], folders: ["/demo", "/demo"], current: 1) == 2)
+    }
+
     @Test("looks up real processes")
     func liveLookup() throws {
         // The way Codex starts the server. The shell has to stay around, hence the second command.

@@ -112,6 +112,17 @@ struct CodexSessionTests {
         ))
     }
 
+    @Test("an unknown conversation does not start with the work of its subagent")
+    func joinedDuringSubagent() throws {
+        let events = try events(of: "subagent")
+        let first = try #require(events.firstIndex { $0.hook == .stop }) + 1
+        #expect(events[first].subagentID != nil)
+        for event in events[first...].prefix(while: { $0.subagentID != nil }) {
+            #expect(CodexSession(startingWith: event) == nil)
+        }
+        #expect(try #require(CodexSession(startingWith: events[first + 2])).card.exchange.prompt == "MOCK SAY after")
+    }
+
     // MARK: - Ends of a turn
 
     @Test("a turn counts as finished shortly after Stop, with the time of the Stop")
@@ -147,6 +158,45 @@ struct CodexSessionTests {
         )
         #expect(session.patience(silenceLimit: .seconds(9)) == .seconds(9))
         #expect(session.card.finishedAt == nil)
+    }
+
+    @Test("late events of a turn that another one has replaced change nothing", arguments: [
+        .prompt, .request, .response, .permission, .question, .stop, .interrupt,
+    ] as [CodexHook])
+    func replacedTurn(hook: CodexHook) throws {
+        var session = try session(
+            after: event(.prompt, ["turn_id": "1"], at: 1), event(.interrupt, ["turn_id": "1"], at: 2),
+            event(.prompt, ["turn_id": "2", "prompt": "Second"], at: 3)
+        )
+        let before = session.card
+        let late = ["turn_id": "1", "model": "gpt-old", "status": "failed", "error": "Old", "transcript_path": "/old"]
+        session.apply(try #require(try event(hook, late, at: 4)))
+        #expect(session.card == before)
+        #expect(session.turnID == "2")
+        #expect(session.transcriptPath == "/nowhere")
+        #expect(session.patience(silenceLimit: .seconds(9)) == .seconds(9))
+    }
+
+    @Test("a late request does not revive an interrupted turn, but one after Stop continues it")
+    func requestAfterEnd() throws {
+        #expect(try session(after: event(.prompt), event(.interrupt), event(.request)).phase == .done)
+        // Another app's Stop hook can send the agent back to work, in the same turn.
+        let session = try session(after: event(.prompt), event(.stop), event(.request))
+        #expect(session.phase == .thinking)
+        #expect(session.patience(silenceLimit: .seconds(9)) == .seconds(9))
+    }
+
+    @Test("compacting an idle session does not take the place of its last turn")
+    func compactionTurn() throws {
+        var session = try session(after: event(.prompt, at: 1), event(.stop, at: 2))
+        session.settle(at: Date(timeIntervalSince1970: 3))
+        let compaction = ["turn_id": "c", "kind": "foreground_compaction", "status": "failed"]
+        session.apply(try #require(try event(.request, compaction, at: 4)))
+        session.apply(try #require(try event(.response, compaction, at: 5)))
+        session.apply(try #require(try event(.stop, ["last_assistant_message": "Late"], at: 6)))
+        #expect(session.card.finishedAt == Date(timeIntervalSince1970: 2))
+        #expect(session.card.exchange.replySummary == "Late")
+        #expect(session.patience(silenceLimit: .seconds(9)) == nil)
     }
 
     @Test("a failed request ends the turn unless Codex tries again")
@@ -200,6 +250,22 @@ struct CodexSessionTests {
         session.enrich(with: .init(approvesAutomatically: false), at: .now)
         session.apply(try #require(try event(.permission)))
         #expect(session.phase == .waiting)
+    }
+
+    @Test("the next turn asks the user again until the transcript says otherwise")
+    func approvalOfNextTurn() throws {
+        var session = try session(after: event(.prompt, ["turn_id": "1"]))
+        session.enrich(with: .init(approvesAutomatically: true), at: .now)
+        session.apply(try #require(try event(.permission, ["turn_id": "1"])))
+        // Codex has not written anything about it for a while.
+        session.enrich(with: .init(), at: .now)
+        #expect(session.phase == .thinking)
+        session.apply(try #require(try event(.prompt, ["turn_id": "2"])))
+        session.apply(try #require(try event(.permission, ["turn_id": "2"])))
+        session.enrich(with: .init(), at: .now)
+        #expect(session.phase == .waiting)
+        session.enrich(with: .init(approvesAutomatically: true), at: .now)
+        #expect(session.phase == .thinking)
     }
 
     @Test("work of a leftover subagent does not revive a finished turn, nor change its model")

@@ -27,17 +27,21 @@ struct CodexTranscriptTests {
         """) == .init(prompt: "Second", reply: "Looking", approvesAutomatically: false))
     }
 
-    @Test("a turn that is not written yet takes over who approves, but not the text before it")
+    @Test("a turn that is not written yet takes over nothing from the one before it")
     func laggingTranscript() {
-        #expect(excerpt(earlierTurn) == .init(approvesAutomatically: true))
-        #expect(excerpt(earlierTurn, turnID: nil) == .init(approvesAutomatically: true))
+        #expect(excerpt(earlierTurn) == .init())
+        #expect(excerpt(earlierTurn, turnID: nil) == .init())
     }
 
-    @Test("a change of the settings within a turn counts")
-    func changedSettings() {
-        #expect(excerpt(earlierTurn + """
-        {"type":"event_msg","payload":{"type":"thread_settings_applied","thread_settings":{"approvals_reviewer":"user"}}}
-        """).approvesAutomatically == false)
+    /// They apply to later turns. The running one may follow, which Codex then writes down as well.
+    @Test("new settings of the conversation count at once only if they ask the user", arguments: [
+        ("user", "auto_review", false), ("auto_review", "user", false), ("auto_review", "auto_review", true),
+    ])
+    func changedSettings(turn: String, settings: String, expected: Bool) {
+        #expect(excerpt("""
+        {"type":"turn_context","payload":{"turn_id":"2","approvals_reviewer":"\(turn)"}}
+        {"type":"event_msg","payload":{"type":"thread_settings_applied","thread_settings":{"approvals_reviewer":"\(settings)"}}}
+        """).approvesAutomatically == expected)
     }
 
     @Test("reads only the end of a long file, and nothing from a missing one")
