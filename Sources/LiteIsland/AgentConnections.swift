@@ -12,7 +12,8 @@ struct AgentConnections {
     private let installers: [AgentKind: any AgentInstaller]
 
     init(installers: [any AgentInstaller] = [
-        ClaudeInstaller(bridge: bridge), CodexInstaller(bridge: bridge), PiInstaller(),
+        ClaudeInstaller(bridge: bridge), CodexInstaller(bridge: bridge), AntigravityInstaller(bridge: bridge),
+        PiInstaller(),
     ]) {
         self.installers = Dictionary(uniqueKeysWithValues: installers.map { ($0.agent, $0) })
     }
