@@ -25,7 +25,7 @@ This roadmap is structured as **vertical, independently verifiable milestones** 
   - Built-in **30-second live capture ring** (sanitized/redacted option) exporting `.jsonl` fixtures, and a **Replay** runner that feeds `.jsonl` fixtures into providers.
 - Upgrade `Sources/LiteIslandBridge/main.swift`:
   - Send `RawHookEnvelope` as single-line NDJSON over POSIX Unix socket with strict non-blocking timeout (`<= 50 ms`).
-  - Capture `TERM_PROGRAM`, `TMUX_PANE`, Ghostty variables, TTY, and the host agent PID (first non-shell ancestor) into `FocusTarget`.
+  - Capture `TERM_PROGRAM`, `TMUX_PANE`, Ghostty variables, TTY, cwd, host app, the host agent PID (first non-shell ancestor), and `--capture-env` variables into `HookContext`.
   - Exit `0` silently on missing socket, timeout, or any I/O failure.
 
 **Done When:**
@@ -70,6 +70,7 @@ This roadmap is structured as **vertical, independently verifiable milestones** 
 **Scope:**
 - Implement `FocusRouter`:
   - `.desktopApp(bundleIdentifier, windowHint)`: activate via `NSRunningApplication` and refine window selection via `AXUIElement` when `windowHint` is present (never triggering Screen Recording).
+  - Exact desktop conversations: extend the desktop target with a provider-built deep link (validated ID, fixed scheme), falling back to plain activation.
   - `.terminal(TerminalRoute)`: prioritize Ghostty tab/surface, tmux pane switching, and Terminal/iTerm fallback.
   - Out-of-process `/usr/bin/osascript` runner off the main thread with `<= 5 s` timeout and **strict `argv` parameter passing** (`on run argv ...`), zero string interpolation into AppleScript or `/bin/sh`.
 - Wire card clicks in `LiteIsland` to `FocusRouter`.
@@ -109,7 +110,10 @@ Implement **one provider per focused session/PR**. Every provider lives in its o
 
 Each sub-milestone also makes its agent's row in onboarding Step 3 live: on-disk detection, one-click Connect/Disconnect backed by the provider's installer, and the exact path it touches.
 
+The **Known inputs** below were learned from `CodeIsland` and from inspecting live processes. Confirm them against fixtures recorded with the M1 capture before relying on them.
+
 ### M5.1 — `AntigravityProvider`
+- Known inputs: stdin has no event name (pass `--event`), no `session_id` (use `conversationId`), and no `cwd`; `context.cwd` may be `/`, so find another title source. `Stop` carries `fullyIdle: false` while background work runs. A hook entry in the wrong JSON shape is ignored silently.
 - Hook installer (explicitly **omitting `PreToolUse`**, cleaning legacy entries if any) + clean uninstaller.
 - Preserve `.thinking` across long reasoning stretches and turn transitions.
 - Keep `.thinking` on `Stop` while background tasks/subagents remain active.
@@ -117,6 +121,7 @@ Each sub-milestone also makes its agent's row in onboarding Step 3 live: on-disk
 - Fixture tests covering normal turn, long reasoning, Stop-with-background-tasks, and unknown/drifted events.
 
 ### M5.2 — `CodexProvider`
+- Known inputs: `codex://threads/<session_id>` opens the exact Desktop thread, so no extra variable is needed. Codex runs new hooks only after the user reviews them in `/hooks`, so Connect must say so. `Interrupt` and `SessionEnd` hook timeouts are capped at 3 s.
 - Pure hook ownership for both Codex CLI and Codex Desktop (**zero discovery polling**).
 - Enforce one card per Codex Desktop conversation; filter out `guardian` auto-review threads.
 - Hook installer without writing deprecated `features.hooks` into `config.toml` + clean uninstaller.
@@ -125,6 +130,7 @@ Each sub-milestone also makes its agent's row in onboarding Step 3 live: on-disk
 - Fixture tests covering CLI turn, Desktop resume/thread dedup, guardian filtering, PID exit cleanup, and schema drift.
 
 ### M5.3 — `ClaudeProvider`
+- Known inputs: Claude Desktop runs the same engine and hooks as the CLI. Install hooks with `--capture-env CLAUDE_CODE_HOST_SESSION_ID`; `claude://code/continue?session=<that ID>` opens the exact Code-tab session, whereas the payload's `session_id` does not work there.
 - Isolated plugin-based hook installer (never mutating global `~/.claude/settings.json` directly) + clean uninstaller.
 - Covers both Claude Code CLI and Claude Desktop **Code tab** via the unified hook stream (no Chat/Cowork file scraping).
 - Enforce all behavioral invariants: ignore reopened past sessions without new activity, preserve `.thinking` across silent turns, ignore background compaction on idle sessions, preserve model label across restarts.
@@ -132,6 +138,7 @@ Each sub-milestone also makes its agent's row in onboarding Step 3 live: on-disk
 - Fixture tests covering every edge case above plus schema drift.
 
 ### M5.4 — `PiProvider`
+- Known inputs: the extension runs inside the Pi process and bypasses the bridge, so it fills in `context` itself: `process.pid`, `process.cwd()`, terminal variables from `process.env`, and the TTY looked up once at startup.
 - Self-contained extension installer writing `~/.pi/agent/extensions/pi-liteisland/index.ts` (and clean uninstaller removing the folder).
 - Direct structured lifecycle events + model ID over `ipc.sock`.
 - Fixture tests covering turn lifecycle, model updates, terminal jump routing, and schema drift.

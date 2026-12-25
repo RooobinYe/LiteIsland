@@ -36,14 +36,14 @@ func makeEnvelope(
     _ eventName: String = "Stop",
     agent: AgentKind = .codex,
     payload: String = "{}",
-    focus: FocusTarget? = nil
+    context: HookContext? = nil
 ) -> RawHookEnvelope {
     RawHookEnvelope(
         agent: agent,
         eventName: eventName,
         capturedAt: Date(timeIntervalSince1970: 1_766_650_000),
         payloadJSON: payload,
-        capturedFocus: focus
+        context: context
     )
 }
 

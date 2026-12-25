@@ -9,20 +9,20 @@ public struct RawHookEnvelope: Codable, Sendable, Hashable {
     public let capturedAt: Date
     /// The agent's hook payload, verbatim. May be empty or malformed JSON.
     public let payloadJSON: String
-    public let capturedFocus: FocusTarget?
+    public let context: HookContext?
 
     public init(
         agent: AgentKind,
         eventName: String,
         capturedAt: Date = Date(),
         payloadJSON: String,
-        capturedFocus: FocusTarget? = nil
+        context: HookContext? = nil
     ) {
         self.agent = agent
         self.eventName = eventName
         self.capturedAt = capturedAt
         self.payloadJSON = payloadJSON
-        self.capturedFocus = capturedFocus
+        self.context = context
     }
 }
 

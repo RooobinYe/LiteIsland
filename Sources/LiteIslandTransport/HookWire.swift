@@ -5,7 +5,7 @@ import LiteIslandCore
 ///
 /// One envelope per line, dates as milliseconds since 1970:
 /// `{"agent":"pi","eventName":"turn_end","capturedAt":1766650000000,"payloadJSON":"{...}",
-///   "capturedFocus":{"kind":"terminal","tty":"/dev/ttys003","hostPID":123}}`
+///   "context":{"hostPID":123,"tty":"/dev/ttys003"}}`
 public enum HookWire {
     /// Upper bound for one encoded line, excluding its newline. Payloads are escaped inside
     /// the envelope, so the largest payload that fits is somewhat smaller than this.

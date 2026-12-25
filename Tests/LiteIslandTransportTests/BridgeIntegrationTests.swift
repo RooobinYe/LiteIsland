@@ -35,7 +35,7 @@ struct BridgeIntegrationTests {
         return (process.terminationStatus, printed)
     }
 
-    @Test("delivers the exact envelope with the terminal context")
+    @Test("delivers the exact envelope with its context")
     func exactDelivery() async throws {
         let directory = TemporaryDirectory()
         let server = SocketServer(socketPath: directory.socketPath)
@@ -44,11 +44,15 @@ struct BridgeIntegrationTests {
         let payload = #"{"session_id":"s1","prompt":"quotes \" slash \\ 中文 🏝️"}"# + "\n"
         let before = Date()
         let result = try run(
-            ["--agent", "codex", "--event", "Stop", "--socket", directory.socketPath],
+            [
+                "--agent", "codex", "--event", "Stop", "--socket", directory.socketPath,
+                "--capture-env", "FIRST_ID", "--capture-env", "SECOND_ID",
+            ],
             stdin: payload,
             environment: [
-                "TERM_PROGRAM": "ghostty", "__CFBundleIdentifier": "com.mitchellh.ghostty",
-                "TMUX": "/tmp/tmux-501/work,123,0", "TMUX_PANE": "%7", "GHOSTTY_SURFACE_ID": "surface-1",
+                "TERM_PROGRAM": "ghostty", "GHOSTTY_SURFACE_ID": "surface-1",
+                "TMUX": "/tmp/tmux-501/work,123,0", "TMUX_PANE": "%7",
+                "FIRST_ID": "one", "SECOND_ID": "two", "UNREQUESTED": "private",
             ]
         )
         #expect(result.status == 0)
@@ -56,21 +60,23 @@ struct BridgeIntegrationTests {
 
         let envelope = try #require(await server.nextEvents(1).first)
         #expect(envelope.capturedAt >= before.addingTimeInterval(-0.001) && envelope.capturedAt <= Date())
-        guard case let .terminal(route) = envelope.capturedFocus else {
-            Issue.record("expected a terminal focus target")
-            return
-        }
         #expect(envelope == RawHookEnvelope(
             agent: .codex,
             eventName: "Stop",
             capturedAt: envelope.capturedAt,
             payloadJSON: payload,
-            capturedFocus: .terminal(TerminalRoute(
-                program: "ghostty", bundleIdentifier: "com.mitchellh.ghostty",
-                tty: route.tty, // Depends on where the tests run.
-                tmuxPane: "%7", tmuxSocket: "/tmp/tmux-501/work",
-                ghosttySurfaceID: "surface-1", hostPID: getpid()
-            ))
+            context: HookContext(
+                hostPID: getpid(),
+                cwd: FileManager.default.currentDirectoryPath,
+                // These two depend on where the tests run; see ContextCaptureTests.
+                bundleIdentifier: envelope.context?.bundleIdentifier,
+                tty: envelope.context?.tty,
+                terminalProgram: "ghostty",
+                tmuxPane: "%7",
+                tmuxSocket: "/tmp/tmux-501/work",
+                ghosttySurfaceID: "surface-1",
+                environment: ["FIRST_ID": "one", "SECOND_ID": "two"]
+            )
         ))
         await server.stop()
     }
@@ -91,11 +97,7 @@ struct BridgeIntegrationTests {
         ).status
         #expect(status == 0)
 
-        guard case let .terminal(route) = await server.nextEvents(1).first?.capturedFocus else {
-            Issue.record("expected a terminal focus target")
-            return
-        }
-        #expect(route.hostPID == getpid())
+        #expect(await server.nextEvents(1).first?.context?.hostPID == getpid())
         await server.stop()
     }
 

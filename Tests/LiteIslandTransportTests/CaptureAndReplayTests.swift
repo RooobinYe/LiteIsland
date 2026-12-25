@@ -47,7 +47,7 @@ struct CaptureAndReplayTests {
         let directory = TemporaryDirectory()
         let envelopes = [
             makeEnvelope("UserPromptSubmit", payload: "{\"prompt\":\"line 1\\nline 2\"}"),
-            makeEnvelope("Stop", focus: .terminal(.init(tty: "/dev/ttys001", hostPID: 9))),
+            makeEnvelope("Stop", context: .init(hostPID: 9, tty: "/dev/ttys001", environment: ["A_ID": "x"])),
         ]
         let capture = try await capture(envelopes, mode: .full)
         #expect(capture.eventCount == 2)
@@ -72,7 +72,10 @@ struct CaptureAndReplayTests {
          "answers":{"Is this secret?":["secret"]}}
         """
         let capture = try await capture([
-            makeEnvelope(payload: payload, focus: .desktopApp(bundleIdentifier: "com.x", windowHint: "secret")),
+            makeEnvelope(payload: payload, context: .init(
+                hostPID: 9, cwd: "/Users/secret/project", tty: "/dev/ttys001",
+                environment: ["HOST_SESSION_ID": "local_1", "OTHER": "secret"]
+            )),
             makeEnvelope(payload: "{malformed secret"),
         ], mode: .redacted)
 
@@ -87,6 +90,10 @@ struct CaptureAndReplayTests {
         "none":null,"ok":true,"prompt":"<redacted:11>","session_id":"abc-123",\#
         "status":"<redacted:18>","tool_input":{"api_key":"<redacted:9>","command":"<redacted:11>"},"turn":3}
         """#)
+        #expect(redacted.context == HookContext(
+            hostPID: 9, cwd: "<redacted:21>", tty: "/dev/ttys001",
+            environment: ["HOST_SESSION_ID": "local_1", "OTHER": "<redacted:6>"]
+        ))
         let malformed = Data(try HookWire.decode(lines[1]).payloadJSON.utf8)
         #expect(throws: (any Error).self) { try JSONSerialization.jsonObject(with: malformed) }
     }

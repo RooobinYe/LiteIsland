@@ -6,24 +6,24 @@ import LiteIslandCore
 ///
 /// Works from an allowlist, so fields added by an agent update are redacted by default.
 enum PayloadRedactor {
-    /// Generic field names, besides `*_id` / `*Id`, whose short single-token values are kept.
+    /// Generic field names, besides `*_id` / `*_ID` / `*Id`, whose short single-token values are kept.
     private static let structuralKeys: Set<String> = [
         "id", "hook_event_name", "event", "type", "subtype", "model", "source", "reason",
         "status", "phase", "role", "tool_name", "permission_mode", "agent_type",
     ]
 
     static func redact(_ envelope: RawHookEnvelope) -> RawHookEnvelope {
-        var focus = envelope.capturedFocus
-        if case let .desktopApp(bundleIdentifier, windowHint?) = focus {
-            // Window titles routinely contain project names or conversation titles.
-            focus = .desktopApp(bundleIdentifier: bundleIdentifier, windowHint: placeholder(windowHint))
+        var context = envelope.context
+        context?.cwd = envelope.context?.cwd.map(placeholder)
+        context?.environment = envelope.context?.environment.map { environment in
+            Dictionary(uniqueKeysWithValues: environment.map { ($0, redact($1, key: $0)) })
         }
         return RawHookEnvelope(
             agent: envelope.agent,
             eventName: envelope.eventName,
             capturedAt: envelope.capturedAt,
             payloadJSON: redact(payloadJSON: envelope.payloadJSON),
-            capturedFocus: focus
+            context: context
         )
     }
 
@@ -53,13 +53,17 @@ enum PayloadRedactor {
         case let array as [Any]:
             return array.map { redact($0, key: key) }
         case let string as String:
-            let isStructural = key.map {
-                structuralKeys.contains($0) || $0.hasSuffix("_id") || $0.hasSuffix("Id")
-            } ?? false
-            return isStructural && isToken(string) ? string : placeholder(string)
+            return redact(string, key: key)
         default:
             return value
         }
+    }
+
+    private static func redact(_ string: String, key: String?) -> String {
+        guard let key, isToken(string) else { return placeholder(string) }
+        let isStructural = structuralKeys.contains(key)
+            || ["_id", "_ID", "Id"].contains(where: key.hasSuffix)
+        return isStructural ? string : placeholder(string)
     }
 
     private static func isToken(_ string: String) -> Bool {
