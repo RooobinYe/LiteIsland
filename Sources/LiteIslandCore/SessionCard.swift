@@ -71,6 +71,7 @@ public struct SessionCard: Identifiable, Sendable, Hashable {
     public var phase: SessionPhase
     public var exchange: SessionExchange
     public var focusTarget: FocusTarget?
+    /// When the session last changed its phase or got a prompt. A resting card expires by it.
     public var updatedAt: Date
 
     public init(

@@ -40,7 +40,8 @@ actor FixtureProvider: SessionProvider {
                 phase: payload.phase ?? .thinking,
                 exchange: SessionExchange(prompt: payload.prompt, replySummary: payload.reply),
                 focusTarget: envelope.context?.defaultFocusTarget,
-                updatedAt: envelope.capturedAt
+                // The recording is old, and resting cards expire.
+                updatedAt: .now
             )
         case "end":
             cards[id] = nil

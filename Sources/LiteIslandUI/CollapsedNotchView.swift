@@ -1,7 +1,7 @@
 import LiteIslandCore
 import SwiftUI
 
-/// "active / total" session count. Empty while no session is active.
+/// "active / total" session count, or just a muted total while every session rests. Empty without sessions.
 public struct CollapsedNotchView: View {
     private let viewModel: IslandViewModel
 
@@ -27,6 +27,12 @@ public struct CollapsedNotchView: View {
             .foregroundStyle(Color.secondary)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("\(active) of \(total) sessions active")
+        } else if total > 0 {
+            Text("\(total)")
+                .font(.system(size: 13, weight: .medium))
+                .monospacedDigit()
+                .foregroundStyle(Color.secondary)
+                .accessibilityLabel("No session active, \(total) resting")
         }
     }
 }

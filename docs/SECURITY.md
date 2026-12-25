@@ -46,7 +46,7 @@ This document defines what LiteIsland actually protects against—and just as im
     `~/Library/Application Support/LiteIsland/run/ipc.sock` (socket mode `0600`).
   * Keep conversation prompts/replies in memory only. Never log prompt/reply text to `Logger` (mark any diagnostic identifiers `.private` or omit body text).
   * When the user explicitly clicks **Capture 30s Live Events**, write only to a clearly surfaced local diagnostics path and redact/strip freeform prompt bodies unless the user explicitly opts into full payload capture.
-  * `liteisland-bridge` forwards only environment variables named by `--capture-env`. Installers may name session identifiers, never tokens or credentials.
+  * `liteisland-bridge` forwards only environment variables named by `--capture-env`. Installers may name session identifiers and project paths, never tokens or credentials.
   * Enforce bounded message framing (max line size `256 KB`) on the socket server so malformed input cannot exhaust memory.
 
 ### Asset E — macOS Privacy Permissions (Least Privilege TCC)

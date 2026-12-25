@@ -7,8 +7,8 @@ struct SessionHubTests {
     @Test("merges multiple providers and ranks active sessions before resting ones")
     func mergesAndSortsSnapshots() async {
         let hub = SessionHub()
-        let older = Date(timeIntervalSince1970: 1_000)
-        let newer = Date(timeIntervalSince1970: 2_000)
+        let newer = Date()
+        let older = newer.addingTimeInterval(-1_000)
 
         let restingClaude = SessionCard(
             id: "claude-1",
@@ -53,5 +53,34 @@ struct SessionHubTests {
 
         let cards = await hub.currentCards()
         #expect(cards.map(\.id) == ["codex-1"])
+    }
+
+    private func card(_ phase: SessionPhase, restingFor seconds: TimeInterval) -> SessionCard {
+        SessionCard(
+            id: "\(phase)-\(Int(seconds))", agent: .pi, title: "", phase: phase, updatedAt: Date(timeIntervalSinceNow: -seconds)
+        )
+    }
+
+    @Test("leaves out sessions that rested for over 30 minutes, but never active ones")
+    func restingLimit() async {
+        let hub = SessionHub()
+        await hub.update(agent: .pi, cards: [
+            card(.done, restingFor: 29 * 60), card(.done, restingFor: 31 * 60), card(.error, restingFor: 31 * 60),
+            card(.thinking, restingFor: 7200), card(.waiting, restingFor: 7201),
+        ])
+        #expect(await hub.currentCards().map(\.id) == ["thinking-7200", "waiting-7201", "done-1740"])
+    }
+
+    @Test("a resting session disappears by itself, and returns once it is active again", .timeLimit(.minutes(1)))
+    func expiry() async {
+        let hub = SessionHub(restingLimit: 0.1)
+        var updates = await hub.stream().makeAsyncIterator()
+        #expect(await updates.next() == [])
+        await hub.update(agent: .pi, cards: [card(.done, restingFor: 0), card(.done, restingFor: -0.1)])
+        #expect(await updates.next()?.count == 2)
+        #expect(await updates.next()?.count == 1)
+        #expect(await updates.next() == [])
+        await hub.update(agent: .pi, cards: [card(.thinking, restingFor: 5)])
+        #expect(await updates.next()?.count == 1)
     }
 }

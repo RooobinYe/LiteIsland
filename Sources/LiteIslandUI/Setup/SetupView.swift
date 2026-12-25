@@ -278,9 +278,9 @@ private struct AgentCard: View {
             switch connection {
             case .unavailable, .notDetected:
                 EmptyView()
-            case .ready:
+            case .ready, .failed(_, isConnected: false):
                 Button("Connect") { setConnected(true) }.buttonStyle(SetupButtonStyle())
-            case .connected:
+            case .connected, .failed(_, isConnected: true):
                 Image(systemName: "checkmark").accessibilityLabel("Connected")
                 Button("Disconnect") { setConnected(false) }.buttonStyle(SetupButtonStyle())
             }
@@ -291,7 +291,7 @@ private struct AgentCard: View {
     private var isPresent: Bool {
         switch connection {
         case .unavailable, .notDetected: false
-        case .ready, .connected: true
+        case .ready, .connected, .failed: true
         }
     }
 
@@ -299,7 +299,9 @@ private struct AgentCard: View {
         switch connection {
         case .unavailable: "Not supported yet"
         case .notDetected: "Not detected on this Mac"
-        case let .ready(path), let .connected(path): path
+        case let .ready(path): path
+        case let .connected(path, notice): notice ?? path
+        case let .failed(path, _): "Could not change \(path)"
         }
     }
 }

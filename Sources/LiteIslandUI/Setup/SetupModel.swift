@@ -28,7 +28,10 @@ public enum AgentConnection: Hashable, Sendable {
     case notDetected
     /// - Parameter path: What connecting writes to.
     case ready(path: String)
-    case connected(path: String)
+    /// - Parameter notice: What the user has to know right after connecting, shown instead of the path.
+    case connected(path: String, notice: String? = nil)
+    /// Connecting or disconnecting did not work, and can be tried again.
+    case failed(path: String, isConnected: Bool)
 }
 
 /// View state of the Setup & Status window.

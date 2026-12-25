@@ -27,6 +27,11 @@ let package = Package(
             path: "Sources/LiteIslandFocus"
         ),
         .target(
+            name: "LiteIslandProviders",
+            dependencies: ["LiteIslandCore"],
+            path: "Sources/LiteIslandProviders"
+        ),
+        .target(
             // Deliberately without dependencies: the notch shell knows nothing about sessions.
             name: "LiteIslandChrome",
             path: "Sources/LiteIslandChrome"
@@ -39,7 +44,8 @@ let package = Package(
         .executableTarget(
             name: "LiteIsland",
             dependencies: [
-                "LiteIslandCore", "LiteIslandTransport", "LiteIslandFocus", "LiteIslandChrome", "LiteIslandUI",
+                "LiteIslandCore", "LiteIslandTransport", "LiteIslandProviders", "LiteIslandFocus", "LiteIslandChrome",
+                "LiteIslandUI",
             ],
             path: "Sources/LiteIsland"
         ),
@@ -58,6 +64,12 @@ let package = Package(
             // LiteIslandBridge is listed so the real binary is built before the integration tests run it.
             dependencies: ["LiteIslandCore", "LiteIslandTransport", "LiteIslandBridge"],
             path: "Tests/LiteIslandTransportTests"
+        ),
+        .testTarget(
+            name: "LiteIslandProvidersTests",
+            dependencies: ["LiteIslandCore", "LiteIslandTransport", "LiteIslandProviders"],
+            path: "Tests/LiteIslandProvidersTests",
+            resources: [.copy("Fixtures")]
         ),
         .testTarget(
             name: "LiteIslandFocusTests",
