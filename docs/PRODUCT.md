@@ -26,7 +26,11 @@ LiteIsland deliberately supports **only 4 agent ecosystems**, each treated as a 
 
 Every provider must enforce these exact invariants:
 
+* **All providers**
+  * Show `.waiting` only if the agent says explicitly that it waits for the user, and keep the session `.thinking` otherwise. Never infer it, even if an approval is missed.
+
 * **Claude (`ClaudeProvider`)**
+  * Explicit are `PermissionRequest`, which Claude Code fires when it is about to ask the user, and `Elicitation`.
   * Install hooks as an isolated plugin bundle rather than editing `~/.claude/settings.json` directly.
   * Treat both CLI and Claude Desktop Code tab uniformly via the hook stream.
   * Ignore reopened historical sessions that emit startup hooks without new user/turn activity. A card appears with the first prompt, because Claude Desktop also starts sessions ahead of time.
@@ -40,18 +44,20 @@ Every provider must enforce these exact invariants:
 * **Codex (`CodexProvider`)**
   * Hooks strictly own session creation and lifecycle for both CLI and Desktop; never run background discovery polling that competes with hooks.
   * Enforce one card per Codex Desktop conversation.
-  * Show `.waiting` for a question, but not for an approval, because Codex does not tell whether the user or a model decides on it.
+  * Explicit are only questions. An approval is not, because Codex does not tell whether the user or a model decides on it.
   * Filter out internal auto-review (`guardian`) threads so they never appear as user sessions.
   * Do not write deprecated `features.hooks` keys into `config.toml`.
   * Route clicks to the exact Ghostty/terminal tab (CLI) or Codex Desktop thread/window.
 
 * **Antigravity (`AntigravityProvider`)**
+  * Nothing is explicit, so a card is never `.waiting`.
   * Do **not** register a `PreToolUse` hook (and clean up any legacy entries if migrating).
   * Preserve `.thinking` across long reasoning stretches and turn transitions.
   * Keep the session `.thinking` on `Stop` while background tasks/subagents are still running.
   * Register and activate the Antigravity app bundle cleanly on click.
 
 * **Pi (`PiProvider`)**
+  * Explicit are the dialogs that Pi reports while the agent works, not those that the user opens.
   * Install as a self-contained directory `~/.pi/agent/extensions/pi-liteisland/index.ts`.
   * Forward structured lifecycle events including the active model ID directly over LiteIsland's local socket.
   * Never slow down, block, or break Pi: the extension only listens, and drops what it cannot deliver.
