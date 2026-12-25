@@ -140,9 +140,12 @@ LiteIsland/
 │   ├── LiteIslandUI/           # Pure SwiftUI views: Notch views, Onboarding, Preview fixtures (~800 LOC)
 │   ├── LiteIsland/             # App entry point, MenuBarExtra, dependency wiring (~200 LOC)
 │   └── LiteIslandBridge/       # Ultra-thin CLI bridge executable (~250 LOC)
+├── Fixtures/                   # demo.jsonl: display-only sessions for `LiteIsland --replay`
 └── Tests/
     ├── LiteIslandCoreTests/
     ├── LiteIslandTransportTests/ # Framing, socket server, capture/replay, real bridge binary
+    ├── LiteIslandChromeTests/    # Geometry, icon avoidance, edge push, collapse timing
+    ├── LiteIslandUITests/        # Markdown, view model, PNG snapshots
     └── LiteIslandProvidersTests/ # Pure deterministic event-sequence tests per agent
 ```
 
@@ -154,6 +157,7 @@ LiteIsland/
 * **Provider FSM Tests**: Feed recorded `.jsonl` event sequences into each provider's pure reducer/actor and assert exact `[SessionCard]` transitions (no running agents or real filesystem needed).
 * **Transport & Focus Unit Tests**: Verify framing, truncation/oversized payload protection, drift detection, and `argv`-based `osascript` argument construction without executing real scripts.
 * **UI Previews & Replay Harness**: Every view in `LiteIslandUI` must render cleanly in SwiftUI `#Preview` using static `SessionCard` fixtures, decoupled completely from `NSPanel` and live sockets.
+* **Visual Snapshots**: `LITEISLAND_SNAPSHOT_DIR=<folder> swift test --filter VisualSnapshotTests` renders every fixture to PNG, both as plain views and inside the real (hidden) panel. It needs no Screen Recording permission.
 * **End-to-End Verification Gate (`./scripts/verify.sh` & `verify` skill)**: Every non-trivial change runs through `./scripts/verify.sh` (build, Swift Testing suite, adversarial `liteisland-bridge` latency/payload tests under `< 50 ms`, and automated architecture/security boundary checks), plus visual snapshot inspection for UI changes.
 
 ## 6. Lightweight Engineering Budgets (No Heavy Telemetry)

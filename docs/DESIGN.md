@@ -23,9 +23,15 @@ LiteIsland follows **macOS 26+ Human Interface Guidelines (HIG)** with zero cust
 
 `NotchChrome` accepts two pure SwiftUI view builders (`collapsedContent` and `expandedContent`). It has **zero knowledge** of sessions, agents, or providers—meaning all UI work can be iterated inside Xcode Previews or a normal debug window.
 
+### Displays & Menu Bar Icons
+* Every display has its own island. Without a notch it is a small pill at the top center.
+* The push has to spend about 8 pt of upward travel against the screen edge, so a pointer passing by never opens the island.
+* Menu bar icons are located through Accessibility, because macOS 27 no longer gives them separate windows. Without that permission the island does not avoid them, and it never prompts for it. Next to a notch both indicators move to the left side when icons come too close; elsewhere the pill slides to the nearest gap.
+
 ### Collapsed State (Idle & Active)
-* **No active sessions:** Completely hidden (or minimal top-edge presence only on push).
-* **Active sessions:** Compact monochrome indicator flanking the notch (subtle activity pulse for `.thinking` + crisp `.primary` active count).
+* **No sessions:** Completely hidden.
+* **Only resting sessions:** Nothing beside the notch (a 4 pt lip on displays without one); a push still opens the list.
+* **Active sessions:** Compact monochrome indicator flanking the notch (subtle activity pulse for `.thinking` + crisp `.primary` active count). The render server must run the pulse: SwiftUI's repeating animations cost 6–13% CPU here.
 
 ### Expanded State (Inset Session List)
 * **Flat Inset List:** No nested card-inside-card boxes, no dashed dividers, no heavy borders.
