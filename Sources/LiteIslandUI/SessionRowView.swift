@@ -36,16 +36,14 @@ struct SessionRowContent: View {
             VStack(alignment: .leading, spacing: 3) {
                 header
                 if let prompt = card.exchange.prompt {
-                    Text(prompt)
-                        .foregroundStyle(Color.secondary)
-                        .lineLimit(1)
+                    bubble(prompt)
                 }
                 if let reply = card.exchange.replySummary {
                     if showsFullReply {
                         ReplyMarkdownView(markdown: reply)
                             .padding(.top, 3)
                     } else {
-                        Text(ReplyMarkdown.summary(of: reply))
+                        Text(ReplyMarkdown.summary(of: reply).styled(isProminent: isProminent))
                             .lineLimit(2)
                     }
                 }
@@ -57,6 +55,17 @@ struct SessionRowContent: View {
         .padding(IslandMetrics.rowPadding)
         .background(shape.fill(.quaternary).opacity(isHovered ? 1 : 0))
         .contentShape(shape)
+    }
+
+    /// In a bubble, as in a chat, which sets it apart from the reply even on a muted card.
+    private func bubble(_ prompt: String) -> some View {
+        Text(AttributedString(prompt: prompt).styled(isProminent: isProminent))
+            .foregroundStyle(isProminent ? Color.white.opacity(0.85) : Color.secondary)
+            .lineLimit(1)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 3)
+            .background(.white.opacity(0.1), in: .rect(cornerRadius: 7, style: .continuous))
+            .padding(.vertical, 2)
     }
 
     private var shape: RoundedRectangle {
@@ -75,7 +84,7 @@ struct SessionRowContent: View {
                 // A long title gives way first; it stays recognizable when shortened.
                 .layoutPriority(1)
             Spacer(minLength: 8)
-            // The only color in the island, reserved for sessions that need the user.
+            // Yellow and red are reserved for sessions that need the user.
             Text(card.phase.label)
                 .fontWeight(isNews ? .semibold : nil)
                 .foregroundStyle(card.phase.accentColor ?? (isNews ? .white : .secondary))
@@ -97,7 +106,7 @@ private extension SessionPhase {
     var accentColor: Color? {
         switch self {
         case .thinking, .done: nil
-        case .waiting: .orange
+        case .waiting: .yellow
         case .error: .red
         }
     }

@@ -118,34 +118,6 @@ struct ClaudeSessionTests {
         #expect(ClaudeSession(startingWith: stop)?.phase == phase)
     }
 
-    private static let shellOutput = ["prompt": "<bash-input>make</bash-input><bash-stdout>ok</bash-stdout>", "prompt_id": "q"]
-
-    @Test("the output of a shell command leaves a finished card alone")
-    func shellOutput() throws {
-        var session = try #require(ClaudeSession(startingWith: event(.prompt, at: 1)))
-        session.apply(try event(.stop, ["last_assistant_message": "Hello"], at: 2))
-        let card = session.card
-        session.apply(try event(.prompt, Self.shellOutput, at: 3))
-        #expect(session.card == card)
-        session.apply(try event(.stop, ["last_assistant_message": "Noted"], at: 4))
-        #expect(session.card == card)
-        session.apply(try event(.prompt, ["prompt": "Next"], at: 5))
-        #expect(session.phase == .thinking)
-        #expect(session.card.exchange == SessionExchange(prompt: "Next"))
-    }
-
-    @Test("a shell command shows once Claude acts upon it, even in a new session")
-    func shellOutputWithWork() throws {
-        var session = try #require(ClaudeSession(startingWith: event(.prompt, Self.shellOutput, at: 1)))
-        #expect(session.isHidden)
-        session.apply(try event(.toolBatch, at: 2))
-        #expect(!session.isHidden)
-        #expect(session.phase == .thinking)
-        #expect(session.card.exchange.prompt == "! make")
-        session.apply(try event(.stop, at: 3))
-        #expect(session.card.finishedAt == Date(timeIntervalSince1970: 3))
-    }
-
     @Test("only a turn that ended by itself counts as finished", arguments: [
         (.stop, true), (.failure, true), (.interrupt, false),
     ] as [(ClaudeHook, Bool)])

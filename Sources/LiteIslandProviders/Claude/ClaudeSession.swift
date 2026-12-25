@@ -17,12 +17,6 @@ struct ClaudeSession {
     /// Who waits for the user: subagents by ID, and the main conversation as "".
     private var waiting: Set<String> = []
     private var finishedAt: Date?
-    /// The output of a shell command that the user ran, which Claude has not acted upon. It is not a
-    /// question, and for a command that keeps running Claude Desktop sends it minutes later, so the
-    /// turn only shows once Claude goes to work.
-    private var shellPrompt: ClaudeEvent?
-    /// Nothing has happened yet but shell commands.
-    private(set) var isHidden = false
 
     /// - Returns: `nil` for events that are no activity in a conversation LiteIsland does not know yet.
     init?(startingWith event: ClaudeEvent) {
@@ -32,10 +26,6 @@ struct ClaudeSession {
         }
         id = event.sessionID
         updatedAt = event.date
-        if event.isShellCommand {
-            isHidden = true
-            turn = .done
-        }
         apply(event)
     }
 
@@ -60,7 +50,6 @@ struct ClaudeSession {
         transcriptPath = event.transcriptPath ?? transcriptPath
         title = event.title ?? title
         focusTarget = event.focusTarget ?? focusTarget
-        if event.subagentID == nil, isOnlyShellOutput(event) { return }
         // Subagents may run on another model.
         if event.subagentID == nil {
             model = event.model ?? model
@@ -103,25 +92,6 @@ struct ClaudeSession {
         }
         // Not on every event, because cards would keep swapping places while agents work.
         if phase != previousPhase { updatedAt = event.date }
-    }
-
-    /// Whether the event belongs to a turn that merely tells Claude the output of a shell command.
-    private mutating func isOnlyShellOutput(_ event: ClaudeEvent) -> Bool {
-        switch event.hook {
-        case .prompt:
-            shellPrompt = event.isShellCommand && !phase.isActive ? event : nil
-            if shellPrompt != nil { return true }
-        case .toolBatch, .permission, .question:
-            if let prompt = shellPrompt?.prompt { exchange = SessionExchange(prompt: prompt) }
-            shellPrompt = nil
-        case .stop, .failure, .interrupt:
-            defer { shellPrompt = nil }
-            if shellPrompt != nil, !event.awaitsBackgroundWork { return true }
-        case .sessionStart, .answer, .sessionEnd:
-            return false
-        }
-        isHidden = false
-        return false
     }
 
     /// Takes over text that the hooks did not carry.

@@ -38,10 +38,11 @@ LiteIsland follows **macOS 26+ Human Interface Guidelines (HIG)** with zero cust
 * **Resting sessions** leave the list after 30 minutes and return with their next activity.
 * **Flat Inset List:** No nested card-inside-card boxes, no dashed dividers, no heavy borders.
 * **One Exchange Per Card:**
-  * The agent's logo stands in a column of its own, in the color of the text, so that all text shares one left edge. An SF Symbol stands in until an agent has a provider.
+  * The agent's logo stands in a column of its own, in its official color, so that all text shares one left edge. An SF Symbol stands in until an agent has a provider.
   * Header line: project name + model label (muted) + phase, as plain text.
-  * Body: single-line user prompt (muted) + at most **2 lines** of the reply as running text, without headings, code, and tables.
-  * **One text size (13 pt)** for everything, including the counts beside the notch. Only weight and brightness set the parts apart. Color is reserved for the phase of sessions that need the user: orange for waiting, red for an error.
+  * Body: the user's prompt on a single line in a subtle **bubble**, as in a chat, then at most **2 lines** of the reply as running text, without headings, code blocks, and tables. The bubble tells the two apart even on a muted card.
+  * Prompt and reply render **inline Markdown**: code is monospaced and orange, bold is bold, struck text recedes. Emphasis is slanted, but Chinese has no italics and gets a medium weight instead. Headings are bold, never larger.
+  * **One text size (13 pt)** for everything, including the counts beside the notch. Weight and brightness set the parts apart. Color appears in three places only: the logo, code, and the phase of sessions that need the user, which is yellow for waiting and red for an error, so that neither resembles the orange of the other two.
   * Resting rows render in `.secondary` hierarchy and brighten smoothly to white on hover.
 
 ### Finish Notice

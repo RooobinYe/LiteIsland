@@ -118,7 +118,33 @@ struct ReplyMarkdownTests {
         ("", ""),
     ])
     func summary(markdown: String, expected: String) {
-        #expect(ReplyMarkdown.summary(of: markdown) == expected)
+        #expect(String(ReplyMarkdown.summary(of: markdown).characters) == expected)
+    }
+
+    @Test("a prompt renders inline Markdown only, and leaves lookalikes alone", arguments: [
+        ("Fix `foo_bar` **now**", "Fix foo_bar now"),
+        ("See [docs](https://a.b)", "See docs"),
+        ("# not a title", "# not a title"),
+        ("*.swift and *.md in snake_case_dir, 2 * 3 * 4", "*.swift and *.md in snake_case_dir, 2 * 3 * 4"),
+        ("- a **b", "- a **b"),
+        ("", ""),
+    ])
+    func prompt(markdown: String, expected: String) {
+        let prompt = AttributedString(prompt: markdown)
+        #expect(String(prompt.characters) == expected)
+        #expect(prompt.runs.allSatisfy { $0.link == nil })
+    }
+
+    @Test("highlights code, and gives Chinese emphasis a weight in place of a slant")
+    func inlineStyles() throws {
+        let text = AttributedString(prompt: "a `b` *c* *重点*").styled(isProminent: true)
+        func run(_ content: String) throws -> AttributedString.Runs.Run {
+            try #require(text.runs.first { String(text[$0.range].characters) == content })
+        }
+        #expect(try run("b").foregroundColor == .codeHighlight.opacity(1))
+        #expect(try run("c").inlinePresentationIntent == .emphasized)
+        #expect(try run("c").font == nil)
+        #expect(try run("重点").font == .system(size: IslandMetrics.textSize, weight: .medium))
     }
 
     @Test("survives malformed input", arguments: ["", "   \n", "```unterminated\ncode", "**bold", "[a](", "| a |\n| -"])

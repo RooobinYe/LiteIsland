@@ -60,8 +60,8 @@ struct ReplyMarkdown: Equatable {
     ///
     /// Headings, code, and tables mean little without their surroundings, so they are left out as
     /// long as there is anything else.
-    static func summary(of markdown: String) -> String {
-        var result = ""
+    static func summary(of markdown: String) -> AttributedString {
+        var result = AttributedString()
         var followsItem = false
         let blocks = parse(String(markdown.prefix(maximumCharacters)))
         for block in blocks {
@@ -72,14 +72,14 @@ struct ReplyMarkdown: Equatable {
             case let .listItem(content, _, _): (text, isItem) = (content, true)
             case .text, .code, .table: continue
             }
-            if let last = result.last {
+            if let last = result.characters.last {
                 // Chinese punctuation brings its own space.
-                result += isItem && followsItem ? " · " : "。：！？；，".contains(last) ? "" : " "
+                result += AttributedString(isItem && followsItem ? " · " : "。：！？；，".contains(last) ? "" : " ")
             }
-            result += text.characters.split(whereSeparator: \.isWhitespace).map(String.init).joined(separator: " ")
+            result += text.onOneLine
             followsItem = isItem
         }
-        if result.isEmpty, let first = blocks.first { result = first.plainText }
+        if result.characters.isEmpty, let first = blocks.first { result = first.onOneLine }
         return result
     }
 
@@ -183,6 +183,15 @@ struct ReplyMarkdown: Equatable {
 }
 
 private extension AttributedString {
+    /// Without line breaks.
+    var onOneLine: AttributedString {
+        var result = self
+        while let newline = result.characters.firstIndex(where: \.isNewline) {
+            result.characters.replaceSubrange(newline...newline, with: " ")
+        }
+        return result
+    }
+
     /// Agents often write `**Title**` instead of a proper heading. A bold sentence is none.
     var isBoldLabel: Bool {
         guard let last = characters.last, !".。!！?？:：…".contains(last) else { return false }
@@ -191,11 +200,11 @@ private extension AttributedString {
 }
 
 private extension ReplyMarkdown.Block {
-    var plainText: String {
+    var onOneLine: AttributedString {
         switch self {
-        case let .text(text, _), let .listItem(text, _, _): String(text.characters)
-        case let .code(code): code
-        case let .table(rows): rows.first?.map { String($0.characters) }.joined(separator: " · ") ?? ""
+        case let .text(text, _), let .listItem(text, _, _): text.onOneLine
+        case let .code(code): AttributedString(code).onOneLine
+        case let .table(rows): AttributedString(rows.first?.map { String($0.characters) }.joined(separator: " · ") ?? "")
         }
     }
 
@@ -208,7 +217,7 @@ private extension ReplyMarkdown.Block {
     }
 }
 
-private extension Character {
+extension Character {
     /// Two for East Asian wide characters and emoji, otherwise one.
     var columns: Int {
         switch unicodeScalars.first?.value ?? 0 {

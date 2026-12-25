@@ -56,7 +56,7 @@ public actor ClaudeProvider: SessionProvider {
     }
 
     private func publish() {
-        let current = sessions.values.filter { !$0.isHidden }.map(\.card).sorted { $0.id < $1.id }
+        let current = sessions.values.map(\.card).sorted { $0.id < $1.id }
         guard current != lastCards else { return }
         lastCards = current
         cards.continuation.yield(current)

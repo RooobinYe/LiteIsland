@@ -17,14 +17,14 @@ struct ReplyMarkdownView: View {
     private func view(for block: ReplyMarkdown.Block) -> some View {
         switch block {
         case let .text(text, isHeading):
-            Text(text)
+            Text(text.styled(isProminent: true))
                 .fontWeight(isHeading ? .semibold : nil)
         case let .listItem(text, marker, depth):
             HStack(alignment: .firstTextBaseline, spacing: 5) {
                 Text(marker ?? "")
                     .monospacedDigit()
                     .frame(minWidth: 12, alignment: .trailing)
-                Text(text)
+                Text(text.styled(isProminent: true))
             }
             .padding(.leading, CGFloat(depth) * 14)
         case let .code(code):
@@ -40,7 +40,7 @@ struct ReplyMarkdownView: View {
                 ForEach(Array(rows.enumerated()), id: \.offset) { index, cells in
                     GridRow {
                         ForEach(Array(cells.enumerated()), id: \.offset) { _, cell in
-                            Text(cell)
+                            Text(cell.styled(isProminent: true))
                                 .fontWeight(index == 0 ? .semibold : nil)
                                 .lineLimit(1)
                         }
