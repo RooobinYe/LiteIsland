@@ -24,7 +24,7 @@
           ▼                       ▼                       ▼                       │
    ┌──────────────────────────────────────────────────────────────────┐           │
    │  liteisland-bridge (fire-and-forget NDJSON, <5ms, captures TTY,  │           │
-   │  Ghostty/tmux env, PPID ancestry -> FocusTarget)                 │           │
+   │  Ghostty/tmux env, process ancestry -> HookContext)              │           │
    └──────────────────────────────┬───────────────────────────────────┘           │
                                   └───────────────────────┬───────────────────────┘
                                                           ▼
@@ -76,9 +76,11 @@ Each agent owns its complete internal state machine inside its own `actor`. Quir
 ### Law 3 — Strict Fire-and-Forget Transport (`< 5 ms`)
 Because LiteIsland never blocks agents for interactive approvals, `liteisland-bridge` is strictly one-way:
 1. Read stdin to EOF, so the agent never sees a broken pipe. A 250 ms safety net covers callers that never close stdin; it is the only case allowed past the 50 ms budget.
-2. Capture the execution context as a `FocusTarget`:
-   * With a terminal: `.terminal` carrying `TERM_PROGRAM`, bundle ID, controlling TTY, tmux pane + server socket, Ghostty surface ID, and `hostPID`. Hooks usually run through `sh -c`, so `hostPID` is the first ancestor that is **not a shell**, never plain `getppid()`.
-   * Without any terminal but with `__CFBundleIdentifier`: `.desktopApp`.
+2. Capture a `HookContext`: raw facts only, no conclusions and no knowledge of specific agents.
+   * `hostPID`: the first ancestor that is **not a shell**, because hooks usually run through `sh -c`; never plain `getppid()`.
+   * `bundleIdentifier`: the app at the root of the process ancestry, falling back to `__CFBundleIdentifier`. The variable alone is not enough: Codex Desktop strips it, and tmux servers inherit a stale one.
+   * `tty`, `cwd`, `TERM_PROGRAM`, tmux pane + server socket, Ghostty surface ID.
+   * `environment`: only variables the provider's installer names with `--capture-env <variable>` in the hook command. This is how agent-specific IDs reach a provider without the bridge knowing about them.
 3. Wrap in a single NDJSON `RawHookEnvelope`. An event whose encoded line exceeds `256 KB` is dropped whole, never truncated into malformed JSON.
 4. Connect to the Unix socket, write, and close within 30 ms, then exit `0` without printing anything.
 5. If LiteIsland is not running, exit `0` silently. Never break an agent hook.
@@ -86,8 +88,10 @@ Because LiteIsland never blocks agents for interactive approvals, `liteisland-br
 The wire format is defined once, in `HookWire`, and is identical for the bridge, the Pi extension, and `.jsonl` fixtures:
 
 ```json
-{"agent":"pi","eventName":"turn_end","capturedAt":1766650000000,"payloadJSON":"{}","capturedFocus":{"kind":"terminal","tty":"/dev/ttys003","hostPID":123}}
+{"agent":"pi","eventName":"turn_end","capturedAt":1766650000000,"payloadJSON":"{}","context":{"hostPID":123,"tty":"/dev/ttys003","cwd":"/repo"}}
 ```
+
+Every `context` field is optional. `HookContext.defaultFocusTarget` derives the jump target (terminal if there is a TTY or tmux pane, otherwise the desktop app); providers override it when they know an exact conversation.
 
 `capturedAt` is milliseconds since 1970, stamped by the sender. The server drains connections in accept order, so consecutive hooks stay ordered even though each one is a separate process.
 
@@ -96,6 +100,7 @@ Every provider has exactly one lifecycle authority (hooks or extension). Transcr
 
 ### Law 5 — Kernel-Grade Liveness (Zero Zombie Cards)
 * For CLI sessions with a known host PID, attach a `DispatchSource.makeProcessSource(identifier: pid, eventMask: .exit)` (`kqueue`, zero polling overhead) so dead terminals/processes immediately settle or evict their cards.
+* Desktop hosts have a `hostPID` too, but Codex Desktop's app-server and Antigravity's `language_server` serve many sessions from one process: its exit settles all of them, and its survival proves nothing about a single session.
 * Every `.thinking` session carries a provider-defined liveness ceiling; if no heartbeat/event/tail delta occurs beyond the ceiling, transition cleanly instead of hanging forever.
 
 ### Law 6 — Built-In Drift Detection & Event Replay
@@ -123,7 +128,7 @@ LiteIsland/
 │   ├── SECURITY.md
 │   └── ROADMAP.md
 ├── Sources/
-│   ├── LiteIslandCore/         # Pure value models, Provider protocol, SessionHub (~400 LOC)
+│   ├── LiteIslandCore/         # Pure value models, HookContext, Provider protocol, SessionHub (~400 LOC)
 │   ├── LiteIslandTransport/    # Unix socket server, NDJSON framing, recorder/replayer (~400 LOC)
 │   ├── LiteIslandFocus/        # FocusRouter: NSRunningApplication, AXUIElement, osascript (~500 LOC)
 │   ├── LiteIslandProviders/    # Autonomous providers (each self-contained: FSM + Installer + Tailer)

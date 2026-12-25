@@ -46,57 +46,16 @@ public struct SessionExchange: Codable, Sendable, Hashable {
 public enum FocusTarget: Codable, Sendable, Hashable {
     case desktopApp(bundleIdentifier: String, windowHint: String? = nil)
     case terminal(TerminalRoute)
-
-    // Encoded flat as {"kind": "terminal", "tty": ...} so that non-Swift senders
-    // (the Pi TypeScript extension) can produce it by hand.
-    private enum CodingKeys: String, CodingKey {
-        case kind, bundleIdentifier, windowHint
-    }
-
-    private enum Kind: String, Codable {
-        case desktopApp, terminal
-    }
-
-    public init(from decoder: any Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        switch try container.decode(Kind.self, forKey: .kind) {
-        case .desktopApp:
-            self = .desktopApp(
-                bundleIdentifier: try container.decode(String.self, forKey: .bundleIdentifier),
-                windowHint: try container.decodeIfPresent(String.self, forKey: .windowHint)
-            )
-        case .terminal:
-            self = .terminal(try TerminalRoute(from: decoder))
-        }
-    }
-
-    public func encode(to encoder: any Encoder) throws {
-        var container = encoder.container(keyedBy: CodingKeys.self)
-        switch self {
-        case let .desktopApp(bundleIdentifier, windowHint):
-            try container.encode(Kind.desktopApp, forKey: .kind)
-            try container.encode(bundleIdentifier, forKey: .bundleIdentifier)
-            try container.encodeIfPresent(windowHint, forKey: .windowHint)
-        case let .terminal(route):
-            try container.encode(Kind.terminal, forKey: .kind)
-            try route.encode(to: encoder)
-        }
-    }
 }
 
+/// See `HookContext` for the meaning of each field.
 public struct TerminalRoute: Codable, Sendable, Hashable {
-    /// `TERM_PROGRAM`. Reads "tmux" inside tmux, so prefer `bundleIdentifier` for the outer app.
     public var program: String?
-    /// Bundle identifier of the app hosting the terminal, when the environment exposes it.
     public var bundleIdentifier: String?
-    /// Device path of the agent's controlling terminal, e.g. `/dev/ttys003`.
     public var tty: String?
     public var tmuxPane: String?
-    /// Socket path of the tmux server owning `tmuxPane` (needed for non-default servers).
     public var tmuxSocket: String?
     public var ghosttySurfaceID: String?
-    /// PID of the long-lived agent process, never the transient shell that ran the hook.
-    public var hostPID: Int32?
 
     public init(
         program: String? = nil,
@@ -104,8 +63,7 @@ public struct TerminalRoute: Codable, Sendable, Hashable {
         tty: String? = nil,
         tmuxPane: String? = nil,
         tmuxSocket: String? = nil,
-        ghosttySurfaceID: String? = nil,
-        hostPID: Int32? = nil
+        ghosttySurfaceID: String? = nil
     ) {
         self.program = program
         self.bundleIdentifier = bundleIdentifier
@@ -113,7 +71,6 @@ public struct TerminalRoute: Codable, Sendable, Hashable {
         self.tmuxPane = tmuxPane
         self.tmuxSocket = tmuxSocket
         self.ghosttySurfaceID = ghosttySurfaceID
-        self.hostPID = hostPID
     }
 }
 

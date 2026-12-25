@@ -9,7 +9,7 @@ This document defines what LiteIsland actually protects against—and just as im
 * **Deployment model:** Single-user, local-only macOS desktop utility running strictly under the current user's UID.
 * **Network surface:** **Zero.** LiteIsland opens no TCP/UDP listeners and makes no outbound network requests.
 * **Privilege level:** Standard unprivileged user process. Never requests root, `sudo`, or privileged helper daemons (`SMJobBless`).
-* **Execution boundary:** Display-only + window focus routing. LiteIsland never executes agent tool calls, never approves permissions on the user's behalf, and never opens arbitrary URLs from transcript content.
+* **Execution boundary:** Display-only + window focus routing. LiteIsland never executes agent tool calls, never approves permissions on the user's behalf, and never opens arbitrary URLs from transcript content. The only URLs it opens are fixed-scheme deep links that a provider builds from a validated session ID.
 
 ---
 
@@ -44,6 +44,7 @@ This document defines what LiteIsland actually protects against—and just as im
     `~/Library/Application Support/LiteIsland/run/ipc.sock` (socket mode `0600`).
   * Keep conversation prompts/replies in memory only. Never log prompt/reply text to `Logger` (mark any diagnostic identifiers `.private` or omit body text).
   * When the user explicitly clicks **Capture 30s Live Events**, write only to a clearly surfaced local diagnostics path and redact/strip freeform prompt bodies unless the user explicitly opts into full payload capture.
+  * `liteisland-bridge` forwards only environment variables named by `--capture-env`. Installers may name session identifiers, never tokens or credentials.
   * Enforce bounded message framing (max line size `256 KB`) on the socket server so malformed input cannot exhaust memory.
 
 ### Asset E — macOS Privacy Permissions (Least Privilege TCC)
