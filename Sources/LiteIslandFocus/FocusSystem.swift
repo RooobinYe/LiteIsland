@@ -5,7 +5,6 @@ import LiteIslandCore
 struct FocusSystem: Sendable {
     var run: @Sendable (Command) async -> String?
     var isRunning: @Sendable (_ app: String) -> Bool
-    var appOwningProcess: @Sendable (Int32) -> String?
     /// Raises the window whose title contains the given text, if there is one.
     var raiseWindow: @Sendable (_ app: String, _ title: String) async -> Void
     /// Brings the app to the front, launching it if needed. Returns whether that worked.
@@ -17,9 +16,6 @@ extension FocusSystem {
     static let live = FocusSystem(
         run: { await $0.run() },
         isRunning: { runningApp($0) != nil },
-        appOwningProcess: { pid in
-            ProcessEntry.ancestors(of: pid).last.flatMap { ProcessEntry.bundleIdentifier(of: $0.pid) }
-        },
         raiseWindow: { app, title in
             guard let process = runningApp(app)?.processIdentifier else { return }
             await AppWindows.raise(titleContaining: title, of: process)

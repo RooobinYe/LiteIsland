@@ -47,15 +47,8 @@ public struct HookContext: Codable, Sendable, Hashable {
     /// The jump target implied by these facts alone. Providers that know a more precise one,
     /// such as an exact desktop conversation, override it.
     public var defaultFocusTarget: FocusTarget? {
-        if tty != nil || tmuxPane != nil {
-            return .terminal(TerminalRoute(
-                program: terminalProgram,
-                bundleIdentifier: bundleIdentifier,
-                tty: tty,
-                tmuxPane: tmuxPane,
-                tmuxSocket: tmuxSocket
-            ))
-        }
-        return bundleIdentifier.map { .desktopApp(bundleIdentifier: $0) }
+        guard let bundleIdentifier else { return nil }
+        return tty.map { .terminal(bundleIdentifier: bundleIdentifier, tty: $0) }
+            ?? .desktopApp(bundleIdentifier: bundleIdentifier)
     }
 }

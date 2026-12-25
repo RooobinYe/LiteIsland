@@ -25,14 +25,16 @@ struct CommandTests {
         #expect(await script.run() == value + "\n")
     }
 
-    @Test("the scripts of all terminals are the same for every TTY", arguments: TerminalApp.allCases, trickyValues)
-    func terminalScripts(app: TerminalApp, value: String) {
-        let script = app.selectTab(tty: value)
-        #expect(script.executable == "/usr/bin/osascript")
-        #expect(script.arguments.dropLast() == app.selectTab(tty: "/dev/ttys001").arguments.dropLast())
-        #expect(script.arguments.last == value)
-        // A typo here would silently turn every exact jump into a plain activation.
-        #expect(script.arguments[1].contains(#"application id "\#(app.bundleIdentifier)""#))
+    @Test("a tab script only ever differs in its last argument", arguments: trickyValues)
+    func tabScripts(value: String) throws {
+        for app in TerminalTab.scripts.keys {
+            let command = try #require(TerminalTab.select(tty: value, in: app))
+            let other = try #require(TerminalTab.select(tty: "/dev/ttys001", in: app))
+            #expect(command.arguments.dropLast() == other.arguments.dropLast())
+            #expect(command.arguments.last == value)
+            // A typo here would silently turn every exact jump into a plain activation.
+            #expect(command.arguments[1].contains(#"application id "\#(app)""#))
+        }
     }
 
     @Test("a failing or missing program has no output")

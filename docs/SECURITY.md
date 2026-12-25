@@ -52,7 +52,7 @@ This document defines what LiteIsland actually protects against—and just as im
 ### Asset E — macOS Privacy Permissions (Least Privilege TCC)
 * **Allowed permissions:**
   * **Accessibility (`AXIsProcessTrusted`)** — required for window/tab focus routing.
-  * **Automation (`com.apple.security.automation.apple-events`)** — required on demand to instruct terminal apps (e.g., Ghostty, Terminal, iTerm) to select a tab.
+  * **Automation (`com.apple.security.automation.apple-events`)** — required on demand to instruct terminal apps (currently Ghostty) to select a tab.
 * **Strictly Forbidden permissions:**
   * **No Screen Recording** (never call APIs that trigger Screen Recording prompts, such as reading other apps' window names via `CGWindowListCopyWindowInfo` when avoidable).
   * **No Full Disk Access**, **No Microphone**, **No Camera**, **No Contacts/Location**, **No Root elevation**.

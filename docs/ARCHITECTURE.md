@@ -91,7 +91,7 @@ The wire format is defined once, in `HookWire`, and is identical for the bridge,
 {"agent":"pi","eventName":"turn_end","capturedAt":1766650000000,"payloadJSON":"{}","context":{"hostPID":123,"tty":"/dev/ttys003","cwd":"/repo"}}
 ```
 
-Every `context` field is optional. `HookContext.defaultFocusTarget` derives the jump target (terminal if there is a TTY or tmux pane, otherwise the desktop app); providers override it when they know an exact conversation, by adding a `DeepLink` with a fixed prefix and a validated ID.
+Every `context` field is optional. `HookContext.defaultFocusTarget` derives the jump target (a terminal tab if there is a TTY, otherwise the desktop app); providers override it when they know an exact conversation, by adding a `DeepLink` with a fixed prefix and a validated ID.
 
 `capturedAt` is milliseconds since 1970, stamped by the sender. The server drains connections in accept order, so consecutive hooks stay ordered even though each one is a separate process.
 
@@ -111,8 +111,7 @@ To prevent recorded test fixtures from going stale when upstream agents update:
 
 ### Click-to-Focus Routing
 `FocusRouter` first selects the exact spot, then activates the app, so a click still reaches the right app when the exact tab is gone or a permission is missing.
-* **Terminal tabs** are found by TTY in Ghostty, iTerm, and Terminal; any other terminal is only activated. `GHOSTTY_SURFACE_ID` is no help, because Ghostty's scripting interface uses different IDs. The `tty` property requires Ghostty 1.4 (a tip build in December 2026).
-* **tmux** panes are selected through the tmux server. The tab to show is then the one of the attached client, since the pane's own TTY exists only inside tmux and the captured app may be stale.
+* **Terminal tabs** are identified by TTY alone. Selecting one still takes a script per terminal, because each has its own scripting interface; `TerminalTab` holds them in a table with Ghostty (1.4 or later) as the only entry. Any other terminal is just activated, without a list of known ones. `GHOSTTY_SURFACE_ID` is no help, because Ghostty's scripting interface uses different IDs.
 * **Desktop apps** are activated like a click in the Dock, which also unhides them, switches Spaces, and reopens a closed main window. A deep link then opens the conversation, or a window hint picks the window through Accessibility.
 * A terminal that has quit is not launched again; a desktop app is.
 
@@ -135,9 +134,9 @@ LiteIsland/
 │   ├── SECURITY.md
 │   └── ROADMAP.md
 ├── Sources/
-│   ├── LiteIslandCore/         # Pure value models, HookContext, process ancestry, Provider protocol, SessionHub (~400 LOC)
+│   ├── LiteIslandCore/         # Pure value models, HookContext, Provider protocol, SessionHub (~400 LOC)
 │   ├── LiteIslandTransport/    # Unix socket server, NDJSON framing, recorder/replayer (~400 LOC)
-│   ├── LiteIslandFocus/        # FocusRouter: NSWorkspace, AXUIElement, osascript, tmux (~350 LOC)
+│   ├── LiteIslandFocus/        # FocusRouter: NSWorkspace, AXUIElement, osascript (~250 LOC)
 │   ├── LiteIslandProviders/    # Autonomous providers (each self-contained: FSM + Installer + Tailer)
 │   │   ├── Claude/
 │   │   ├── Codex/
