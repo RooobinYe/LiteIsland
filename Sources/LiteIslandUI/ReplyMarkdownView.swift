@@ -27,14 +27,8 @@ struct ReplyMarkdownView: View {
                 Text(text.styled(isProminent: true))
             }
             .padding(.leading, CGFloat(depth) * 14)
-        case let .code(code):
-            Text(code)
-                .font(.system(size: IslandMetrics.textSize, design: .monospaced))
-                .lineLimit(code.count { $0 == "\n" } + 1)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 6)
-                .background(.quinary, in: .rect(cornerRadius: 6, style: .continuous))
+        case let .code(code, language):
+            CodeView(lines: CodeHighlighter.lines(of: code, language: language))
         case let .table(rows):
             Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 14, verticalSpacing: 3) {
                 ForEach(Array(rows.enumerated()), id: \.offset) { index, cells in
@@ -48,5 +42,22 @@ struct ReplyMarkdownView: View {
                 }
             }
         }
+    }
+}
+
+/// Code without a box around it: the font and the colors set it apart.
+private struct CodeView: View {
+    let lines: [CodeHighlighter.Line]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 1) {
+            ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
+                // An empty text would have no height.
+                Text(line.text.characters.isEmpty ? " " : line.text)
+                    .lineLimit(1)
+            }
+        }
+        .fontDesign(.monospaced)
+        .padding(.vertical, 1)
     }
 }

@@ -8,7 +8,7 @@ struct ReplyMarkdown: Equatable {
         case text(AttributedString, isHeading: Bool = false)
         /// - Parameter marker: "•" or "1."; nil for an item's further paragraphs.
         case listItem(AttributedString, marker: String?, depth: Int)
-        case code(String)
+        case code(String, language: String? = nil)
         /// Rows of cells. The first row is the header.
         case table([[AttributedString]])
     }
@@ -48,7 +48,7 @@ struct ReplyMarkdown: Equatable {
         switch blocks.popLast() {
         case let .text(text, isHeading): blocks.append(.text(text + "…", isHeading: isHeading))
         case let .listItem(text, marker, depth): blocks.append(.listItem(text + "…", marker: marker, depth: depth))
-        case let .code(code): blocks.append(.code(code + " …"))
+        case let .code(code, language): blocks.append(.code(code + " …", language: language))
         case var .table(rows):
             if !rows.isEmpty, !rows[rows.count - 1].isEmpty { rows[rows.count - 1][rows[rows.count - 1].count - 1] += " …" }
             blocks.append(.table(rows))
@@ -88,9 +88,9 @@ struct ReplyMarkdown: Equatable {
         case let .text(text, _), let .listItem(text, _, _):
             let (fitted, lines) = fit(text, into: limit)
             return (block.replacingText(with: fitted), lines)
-        case let .code(code):
+        case let .code(code, language):
             let lines = code.split(separator: "\n", omittingEmptySubsequences: false)
-            return (.code(lines.prefix(limit).joined(separator: "\n")), min(lines.count, limit))
+            return (.code(lines.prefix(limit).joined(separator: "\n"), language: language), min(lines.count, limit))
         case let .table(rows):
             return (.table(Array(rows.prefix(limit))), min(rows.count, limit))
         }
@@ -160,8 +160,9 @@ struct ReplyMarkdown: Equatable {
             }
 
             let itemIndex = components.firstIndex { $0.kind.listItemOrdinal != nil }
-            if components.contains(where: { $0.kind.isCodeBlock }) {
-                blocks.append(.code(String(text.characters).trimmingCharacters(in: .newlines)))
+            if let code = components.first(where: { $0.kind.isCodeBlock }) {
+                let content = String(text.characters).trimmingCharacters(in: .newlines)
+                blocks.append(.code(content, language: code.kind.codeLanguage))
             } else if components.contains(where: { $0.kind == .thematicBreak }) {
                 continue
             } else if let itemIndex, let ordinal = components[itemIndex].kind.listItemOrdinal {
@@ -203,7 +204,7 @@ private extension ReplyMarkdown.Block {
     var onOneLine: AttributedString {
         switch self {
         case let .text(text, _), let .listItem(text, _, _): text.onOneLine
-        case let .code(code): AttributedString(code).onOneLine
+        case let .code(code, _): AttributedString(code).onOneLine
         case let .table(rows): AttributedString(rows.first?.map { String($0.characters) }.joined(separator: " · ") ?? "")
         }
     }
@@ -231,6 +232,7 @@ extension Character {
 private extension PresentationIntent.Kind {
     var isTable: Bool { if case .table = self { true } else { false } }
     var isCodeBlock: Bool { if case .codeBlock = self { true } else { false } }
+    var codeLanguage: String? { if case let .codeBlock(hint) = self { hint } else { nil } }
     var isHeading: Bool { if case .header = self { true } else { false } }
     var listItemOrdinal: Int? { if case let .listItem(ordinal) = self { ordinal } else { nil } }
 

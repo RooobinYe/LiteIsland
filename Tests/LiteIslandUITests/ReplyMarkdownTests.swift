@@ -32,7 +32,7 @@ struct ReplyMarkdownTests {
            - nested
         2. two
 
-        ```
+        ```sh
         a
         b
         ```
@@ -42,7 +42,7 @@ struct ReplyMarkdownTests {
             .listItem("one", marker: "1.", depth: 0),
             .listItem("nested", marker: "•", depth: 1),
             .listItem("two", marker: "2.", depth: 0),
-            .code("a\nb"),
+            .code("a\nb", language: "sh"),
         ])
         #expect(!reply.isTruncated)
 
