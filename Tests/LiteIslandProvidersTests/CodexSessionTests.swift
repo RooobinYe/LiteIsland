@@ -120,6 +120,21 @@ struct CodexSessionTests {
         #expect(try #require(CodexSession(startingWith: events[first + 2])).card.exchange.prompt == "MOCK SAY after")
     }
 
+    @Test("a subagent of an unknown conversation brings a card while it waits for the user")
+    func joinedDuringSubagentQuestion() throws {
+        let events = try events(of: "subagent-permission")
+        let first = try #require(events.firstIndex { $0.hook == .permission })
+        #expect(events[first].subagentID != nil)
+        var session = try #require(CodexSession(startingWith: events[first]))
+        #expect(session.phase == .waiting)
+        // Nobody knows yet whether the main conversation is at work.
+        session.apply(try #require(events[first...].first { $0.subagentID != nil && $0.hook == .request }))
+        #expect(session.phase == .done && session.card.finishedAt == nil)
+        session.apply(try #require(events[first...].first { $0.subagentID == nil && $0.hook == .request }))
+        #expect(session.phase == .thinking)
+        #expect(try self.session(after: event(.question, ["agent_id": "a"])).phase == .waiting)
+    }
+
     // MARK: - Ends of a turn
 
     @Test("a turn counts as finished shortly after Stop, with the time of the Stop")

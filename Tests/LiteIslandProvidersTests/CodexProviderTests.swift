@@ -265,4 +265,25 @@ struct CodexProviderTests {
         #expect(card?.exchange == SessionExchange(prompt: "Fix it", replySummary: "Looking."))
         #expect(card?.phase == .thinking)
     }
+
+    @Test("a subagent's own transcript tells who approves in an unknown conversation, and nothing else", arguments: [
+        ("auto_review", SessionPhase.done), ("user", .waiting),
+    ])
+    func subagentReviewer(reviewer: String, phase: SessionPhase) async throws {
+        let file = URL.temporaryDirectory.appending(path: "\(UUID()).jsonl")
+        defer { try? FileManager.default.removeItem(at: file) }
+        try Data("""
+        {"type":"turn_context","payload":{"turn_id":"t","approvals_reviewer":"\(reviewer)"}}
+        {"type":"event_msg","payload":{"turn_id":"t","item":{"type":"UserMessage","content":[{"type":"text","text":"Task"}]}}}
+        {"type":"event_msg","payload":{"turn_id":"t","item":{"type":"AgentMessage","content":[{"type":"Text","text":"Working."}]}}}
+        """.utf8).write(to: file)
+        let provider = provider()
+        await send(.permission, ["agent_id": "a", "transcript_path": file.path(percentEncoded: false)], to: provider)
+        // Until it is read, the user is asked. A real question stays open.
+        if phase == .waiting { try await Task.sleep(for: .milliseconds(100)) }
+        let card = await provider.firstCards { $0.first?.phase == phase }?.first
+        #expect(card?.phase == phase)
+        #expect(card?.exchange == SessionExchange())
+        #expect(card?.modelLabel == nil)
+    }
 }

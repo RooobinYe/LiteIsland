@@ -44,13 +44,16 @@ struct CodexSession: AgentSession {
     private var finishedAt: Date?
 
     init?(startingWith event: CodexEvent) {
-        // The main conversation may long be at rest, and its next event brings the card.
-        guard event.subagentID == nil else { return nil }
         switch event.hook {
         case .request where event.requestKind != .sampling: return nil
-        case .prompt, .question, .permission, .request, .stop: break
+        case .question, .permission: break
+        // The work of a subagent alone says nothing about the main conversation, whose next event
+        // brings the card.
+        case .prompt, .request, .stop: guard event.subagentID == nil else { return nil }
         case .response, .interrupt, .sessionEnd: return nil
         }
+        // The subagent waits, but the main conversation may long be at rest. Its next event tells.
+        if event.subagentID != nil { turn = .done }
         id = event.sessionID
         updatedAt = event.date
         apply(event)

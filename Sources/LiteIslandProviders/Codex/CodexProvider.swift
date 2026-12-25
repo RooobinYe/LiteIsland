@@ -71,11 +71,19 @@ public actor CodexProvider: SessionProvider, SessionTracking {
     /// and the prompt if LiteIsland was started after it.
     private func readTranscript(of session: CodexSession, after event: CodexEvent) {
         // The end of a request says nothing new, and must not cut off a read that is under way.
-        guard event.subagentID == nil || event.hook == .permission, event.hook != .response,
-              let path = session.transcriptPath
-        else { return }
+        guard event.subagentID == nil || event.hook == .permission, event.hook != .response else { return }
+        guard let path = session.transcriptPath else { return readReviewer(of: session, after: event) }
         readTranscript(for: session.id) { [turnID = session.turnID] in
             await CodexTranscript.read(path: path, turnID: turnID)
         } enrich: { $0.enrich(with: $1, at: .now) }
+    }
+
+    /// While only a subagent has been heard of, its own transcript tells who decides on its approval.
+    /// The prompt and the replies in there are not the user's.
+    private func readReviewer(of session: CodexSession, after event: CodexEvent) {
+        guard event.subagentID != nil, let path = event.transcriptPath else { return }
+        readTranscript(for: session.id) { [turnID = event.turnID] in
+            await CodexTranscript.read(path: path, turnID: turnID).approvesAutomatically
+        } enrich: { $0.enrich(with: .init(approvesAutomatically: $1), at: .now) }
     }
 }
