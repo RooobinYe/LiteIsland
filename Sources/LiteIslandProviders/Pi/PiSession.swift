@@ -1,0 +1,104 @@
+import Foundation
+import LiteIslandCore
+
+/// State of one conversation. Changes only through the extension's events.
+struct PiSession {
+    let id: String
+    private(set) var hostPID: Int32?
+    private var title = "Pi"
+    private var model: String?
+    private var exchange = SessionExchange()
+    private var focusTarget: FocusTarget?
+    private var updatedAt: Date
+    /// Phase of the turn itself, regardless of an open question.
+    private var turn = SessionPhase.thinking
+    private var isWaiting = false
+    /// Whether the end of the current turn is still to come. Silence may end it on the card before.
+    private var isTurnOpen = true
+    private var finishedAt: Date?
+
+    /// - Returns: `nil` for events that are no activity in a conversation LiteIsland does not know yet.
+    init?(startingWith event: PiEvent) {
+        switch event.hook {
+        case .start, .message, .question: break
+        case .settled where event.outcome != .interrupted: break
+        case .settled, .modelChange, .answer, .shutdown: return nil
+        }
+        id = event.sessionID
+        updatedAt = event.date
+        apply(event)
+    }
+
+    var phase: SessionPhase { isWaiting ? .waiting : turn }
+
+    var card: SessionCard {
+        SessionCard(
+            id: "pi-\(id)",
+            agent: .pi,
+            title: title,
+            modelLabel: model.map(Self.label(forModel:)),
+            phase: phase,
+            exchange: exchange,
+            focusTarget: focusTarget,
+            updatedAt: updatedAt,
+            finishedAt: phase.isActive ? nil : finishedAt
+        )
+    }
+
+    mutating func apply(_ event: PiEvent) {
+        hostPID = event.hostPID ?? hostPID
+        title = event.title ?? title
+        focusTarget = event.focusTarget ?? focusTarget
+        model = event.model ?? model
+
+        let previousPhase = phase
+        switch event.hook {
+        case .start:
+            resume()
+        case .message:
+            resume()
+            if event.role == .user {
+                exchange = SessionExchange()
+                updatedAt = event.date
+            }
+        case .question:
+            resume()
+            isWaiting = true
+        case .answer:
+            isWaiting = false
+        case .settled:
+            isWaiting = false
+            // A repeated end must not make the card look freshly finished.
+            guard isTurnOpen else { break }
+            isTurnOpen = false
+            turn = event.outcome == .failed ? .error : .done
+            finishedAt = event.outcome == .interrupted ? nil : event.date
+        case .modelChange, .shutdown:
+            break
+        }
+        exchange.prompt = event.prompt ?? exchange.prompt
+        exchange.replySummary = event.reply ?? exchange.replySummary
+        // The reply may have been cut off, or there may be none at all.
+        if event.outcome == .failed { exchange.replySummary = event.error ?? exchange.replySummary }
+        // Not on every event, because cards would keep swapping places while agents work.
+        if phase != previousPhase { updatedAt = event.date }
+    }
+
+    private mutating func resume() {
+        turn = .thinking
+        isTurnOpen = true
+    }
+
+    /// Ends a turn that has shown no sign of life for too long. An open question may stay open.
+    mutating func settle(at date: Date) {
+        guard phase == .thinking else { return }
+        turn = .done
+        finishedAt = nil
+        updatedAt = date
+    }
+
+    /// Leaves out the vendor that gateways put in front, as in `deepseek/deepseek-chat`.
+    static func label(forModel model: String) -> String {
+        model.split(separator: "/").last.map(String.init) ?? model
+    }
+}

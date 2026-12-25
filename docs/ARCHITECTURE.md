@@ -89,7 +89,7 @@ Because LiteIsland never blocks agents for interactive approvals, `liteisland-br
 The wire format is defined once, in `HookWire`, and is identical for the bridge, the Pi extension, and `.jsonl` fixtures:
 
 ```json
-{"agent":"pi","eventName":"turn_end","capturedAt":1766650000000,"payloadJSON":"{}","context":{"hostPID":123,"tty":"/dev/ttys003","cwd":"/repo"}}
+{"agent":"pi","eventName":"agent_settled","capturedAt":1766650000000,"payloadJSON":"{}","context":{"hostPID":123,"tty":"/dev/ttys003","cwd":"/repo"}}
 ```
 
 Every `context` field is optional. `HookContext.defaultFocusTarget` derives the jump target (a terminal tab if there is a TTY, otherwise the desktop app); providers override it when they know an exact conversation, by adding a `DeepLink` with a fixed prefix and a validated ID.
