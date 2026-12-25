@@ -47,28 +47,13 @@ struct ClaudeEvent {
 
     /// - Parameter reportDrift: Receives the name of anything missing or unknown, never a value.
     init?(_ envelope: RawHookEnvelope, reportDrift: (String) -> Void) {
-        guard let hook = ClaudeHook(rawValue: envelope.eventName) else {
-            reportDrift("Unknown event")
-            return nil
-        }
-        guard let payload = try? JSONSerialization.jsonObject(with: Data(envelope.payloadJSON.utf8)) as? [String: Any]
-        else {
-            reportDrift("Payload is not a JSON object")
-            return nil
-        }
-        func string(_ key: String) -> String? {
-            (payload[key] as? String).flatMap { $0.isEmpty ? nil : $0 }
-        }
-        guard let sessionID = string("session_id") else {
-            reportDrift("Missing session_id")
-            return nil
-        }
-        self.hook = hook
-        self.sessionID = sessionID
-        promptID = string("prompt_id")
-        subagentID = string("agent_id")
-        model = string("model")
-        transcriptPath = string("transcript_path")
+        guard let payload = HookPayload<ClaudeHook>(envelope, reportDrift: reportDrift) else { return nil }
+        hook = payload.hook
+        sessionID = payload.sessionID
+        promptID = payload.string("prompt_id")
+        subagentID = payload.string("agent_id")
+        model = payload.string("model")
+        transcriptPath = payload.string("transcript_path")
         date = envelope.capturedAt
         if transcriptPath == nil { reportDrift("Missing transcript_path") }
 
@@ -80,7 +65,7 @@ struct ClaudeEvent {
                 reportDrift("Missing prompt")
             }
         case .stop:
-            reply = string("last_assistant_message")
+            reply = payload.string("last_assistant_message")
             if let tasks = payload["background_tasks"] as? [[String: Any]] {
                 // A shell in the background may be a server that never ends, so it does not count.
                 awaitsBackgroundWork = tasks.contains {
@@ -90,14 +75,14 @@ struct ClaudeEvent {
                 reportDrift("Missing background_tasks")
             }
         case .failure:
-            reply = string("last_assistant_message")
+            reply = payload.string("last_assistant_message")
         default:
             break
         }
 
         let context = envelope.context
         hostPID = context?.hostPID
-        title = (context?.environment?[Self.projectVariable] ?? string("cwd")).flatMap(Self.projectName)
+        title = (context?.environment?[Self.projectVariable] ?? payload.string("cwd")).flatMap(Self.projectName)
         focusTarget = context?.defaultFocusTarget
         if context?.bundleIdentifier == Self.desktopApp, context?.tty == nil,
            let id = context?.environment?[Self.hostSessionVariable] {
@@ -114,8 +99,7 @@ struct ClaudeEvent {
         let project = path.range(of: "/.claude/worktrees/").map { String(path[..<$0.lowerBound]) } ?? path
         // Claude Desktop invents a folder for conversations without one.
         if project.contains("/Claude/scratch-workspaces/") { return "Scratch" }
-        let name = URL(filePath: project).lastPathComponent
-        return name.isEmpty || name == "/" ? nil : name
+        return CardText.folderName(of: project)
     }
 }
 
@@ -132,13 +116,6 @@ enum ClaudePrompt {
             if tag.output.1 == "bash-input" { return typedText(in: "! " + text[tag.range.upperBound..<end.lowerBound]) }
             text = text[end.upperBound...].drop(while: \.isWhitespace)
         }
-        let typed = text.replacing(/<\/?pasted_content[^>]*>/, with: "")
-            .prefix(maximumCharacters)
-            .split(whereSeparator: \.isWhitespace)
-            .joined(separator: " ")
-        return typed.isEmpty ? nil : typed
+        return CardText.singleLine(text.replacing(/<\/?pasted_content[^>]*>/, with: ""))
     }
-
-    /// Far more than the one line on a card can show.
-    private static let maximumCharacters = 500
 }

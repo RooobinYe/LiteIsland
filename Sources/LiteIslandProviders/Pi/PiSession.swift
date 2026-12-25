@@ -2,7 +2,7 @@ import Foundation
 import LiteIslandCore
 
 /// State of one conversation. Changes only through the extension's events.
-struct PiSession {
+struct PiSession: AgentSession {
     let id: String
     private(set) var hostPID: Int32?
     private var title = "Pi"
@@ -17,7 +17,6 @@ struct PiSession {
     private var isTurnOpen = true
     private var finishedAt: Date?
 
-    /// - Returns: `nil` for events that are no activity in a conversation LiteIsland does not know yet.
     init?(startingWith event: PiEvent) {
         switch event.hook {
         case .start, .message, .question: break

@@ -2,7 +2,7 @@ import Foundation
 import LiteIslandCore
 
 /// State of one conversation. Changes only through hooks; the transcript merely fills in text.
-struct ClaudeSession {
+struct ClaudeSession: AgentSession {
     let id: String
     private(set) var hostPID: Int32?
     private(set) var transcriptPath: String?
@@ -18,8 +18,9 @@ struct ClaudeSession {
     private var waiting: Set<String> = []
     private var finishedAt: Date?
 
-    /// - Returns: `nil` for events that are no activity in a conversation LiteIsland does not know yet.
     init?(startingWith event: ClaudeEvent) {
+        // The main conversation may long be at rest, and its next event brings the card.
+        guard event.subagentID == nil else { return nil }
         switch event.hook {
         case .prompt, .toolBatch, .permission, .question, .stop, .failure: break
         case .sessionStart, .answer, .interrupt, .sessionEnd: return nil

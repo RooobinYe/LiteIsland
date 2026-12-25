@@ -30,26 +30,12 @@ struct CodexProviderTests {
         CodexProvider(silenceLimit: silenceLimit, terminals: processes.lookup)
     }
 
-    private func first(
-        _ provider: CodexProvider, where matches: @Sendable ([SessionCard]) -> Bool
-    ) async -> [SessionCard]? {
-        await provider.snapshots().first(where: matches)
-    }
-
     private func send(
         _ hook: CodexHook, _ fields: [String: Any] = [:], pid: Int32? = nil, tty: String? = nil, app: String? = nil,
         at seconds: TimeInterval = 0, to provider: CodexProvider
     ) async {
         let context = HookContext(hostPID: pid, bundleIdentifier: app, tty: tty)
         await provider.ingest(codexEnvelope(hook, fields, context: context, at: seconds))
-    }
-
-    private func sleeper() throws -> Process {
-        let process = Process()
-        process.executableURL = URL(filePath: "/bin/sleep")
-        process.arguments = ["60"]
-        try process.run()
-        return process
     }
 
     private func terminal(_ pid: Int32, tty: String = "/dev/ttys001", input seconds: TimeInterval = 0) -> CodexTerminal {
@@ -67,7 +53,7 @@ struct CodexProviderTests {
         await send(.request, ["kind": "background_compaction"], to: provider)
         await send(.sessionEnd, to: provider)
         await send(.prompt, ["session_id": "other"], to: provider)
-        #expect(await first(provider) { _ in true }?.map(\.id) == ["codex-other"])
+        #expect(await provider.firstCards { _ in true }?.map(\.id) == ["codex-other"])
     }
 
     @Test("a killed process takes all of its cards along")
@@ -76,9 +62,9 @@ struct CodexProviderTests {
         let provider = provider()
         await send(.prompt, ["session_id": "a"], pid: process.processIdentifier, to: provider)
         await send(.stop, ["session_id": "b"], pid: process.processIdentifier, to: provider)
-        #expect(await first(provider) { $0.count == 2 } != nil)
+        #expect(await provider.firstCards { $0.count == 2 } != nil)
         kill(process.processIdentifier, SIGKILL)
-        #expect(await first(provider, where: \.isEmpty) != nil)
+        #expect(await provider.firstCards(where: \.isEmpty) != nil)
     }
 
     @Test("the end of an old process does not remove a conversation that has moved to a new one")
@@ -106,7 +92,7 @@ struct CodexProviderTests {
         let provider = provider()
         await send(.prompt, at: 1, to: provider)
         await send(.stop, at: 2, to: provider)
-        let card = await first(provider) { $0.first?.phase == .done }?.first
+        let card = await provider.firstCards { $0.first?.phase == .done }?.first
         #expect(card?.finishedAt == Date(timeIntervalSince1970: 2))
         #expect(card?.exchange == SessionExchange(prompt: "Hi", replySummary: "Bye"))
     }
@@ -116,7 +102,7 @@ struct CodexProviderTests {
         let provider = provider(silenceLimit: .milliseconds(50))
         await send(.permission, ["session_id": "asking"], to: provider)
         await send(.prompt, ["session_id": "silent"], to: provider)
-        let cards = await first(provider) { $0.contains { $0.phase == .done } }
+        let cards = await provider.firstCards { $0.contains { $0.phase == .done } }
         #expect(cards?.map(\.phase) == [.waiting, .done])
     }
 
@@ -137,7 +123,7 @@ struct CodexProviderTests {
             await send(.prompt, ["session_id": id], pid: server.processIdentifier, app: "com.apple.Terminal", at: date, to: provider)
         }
         await send(.permission, ["session_id": "a"], pid: server.processIdentifier, app: "com.apple.Terminal", at: 21, to: provider)
-        let cards = await first(provider) { $0.first?.phase == .waiting }
+        let cards = await provider.firstCards { $0.first?.phase == .waiting }
         #expect(cards?.map(\.focusTarget) == [
             .terminal(bundleIdentifier: "com.mitchellh.ghostty", tty: "/dev/ttys001"),
             .terminal(bundleIdentifier: "com.mitchellh.ghostty", tty: "/dev/ttys002"),
@@ -155,11 +141,11 @@ struct CodexProviderTests {
         // The app is the one that the server was once started from, and not a way back to the session.
         await send(.prompt, ["session_id": "working"], pid: server.processIdentifier, app: "com.apple.Terminal", to: provider)
         kill(window.processIdentifier, SIGKILL)
-        let left = await first(provider) { $0.map(\.id) == ["codex-working"] }
+        let left = await provider.firstCards { $0.map(\.id) == ["codex-working"] }
         #expect(left?.first?.phase == .thinking)
         #expect(left?.first?.focusTarget == nil)
         await send(.stop, ["session_id": "working"], pid: server.processIdentifier, to: provider)
-        #expect(await first(provider) { $0.first?.phase == .done } != nil)
+        #expect(await provider.firstCards { $0.first?.phase == .done } != nil)
     }
 
     @Test("Codex Desktop and sessions with a terminal of their own do not look for another one")
@@ -167,7 +153,7 @@ struct CodexProviderTests {
         let provider = provider(processes: Processes(servers: [1], terminals: [terminal(2, tty: "/dev/ttys009")]))
         await send(.prompt, ["session_id": "a"], pid: 1, app: CodexEvent.desktopApp, to: provider)
         await send(.prompt, ["session_id": "b"], pid: 1, tty: "/dev/ttys003", app: "com.apple.Terminal", to: provider)
-        let cards = await first(provider) { $0.count == 2 }
+        let cards = await provider.firstCards { $0.count == 2 }
         #expect(cards?.map(\.focusTarget) == [
             .desktopApp(
                 bundleIdentifier: CodexEvent.desktopApp, deepLink: DeepLink(prefix: "codex://threads/", id: "a")
@@ -261,7 +247,7 @@ struct CodexProviderTests {
             "UserPromptSubmit: Missing transcript_path", "UserPromptSubmit: Missing prompt",
             "Stop: Missing last_assistant_message",
         ])
-        #expect(await first(provider) { $0.first?.phase == .done } != nil)
+        #expect(await provider.firstCards { $0.first?.phase == .done } != nil)
     }
 
     @Test("a turn that LiteIsland joins halfway is completed from the transcript, and so is who approves")
@@ -275,7 +261,7 @@ struct CodexProviderTests {
         """.utf8).write(to: file)
         let provider = provider()
         await send(.permission, ["transcript_path": file.path(percentEncoded: false)], to: provider)
-        let card = await first(provider) { $0.first?.exchange.prompt != nil }?.first
+        let card = await provider.firstCards { $0.first?.exchange.prompt != nil }?.first
         #expect(card?.exchange == SessionExchange(prompt: "Fix it", replySummary: "Looking."))
         #expect(card?.phase == .thinking)
     }

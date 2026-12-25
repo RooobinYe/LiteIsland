@@ -15,3 +15,13 @@ public protocol AgentInstaller: Sendable {
     /// Removes only what `install` added.
     func uninstall() throws
 }
+
+extension AgentInstaller {
+    /// Starts the command of a hook. Sessions that are still open after disconnecting keep calling a
+    /// bridge that is gone, which must not show up as an error there.
+    ///
+    /// - Parameter bridge: Quoted for the shell.
+    func bridgeCommand(_ bridge: String) -> String {
+        "[ ! -x \(bridge) ] || \(bridge) --agent \(agent.rawValue)"
+    }
+}

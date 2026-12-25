@@ -5,24 +5,10 @@ import Testing
 
 @Suite("Antigravity provider", .timeLimit(.minutes(1)))
 struct AntigravityProviderTests {
-    private func first(
-        _ provider: AntigravityProvider, where matches: @Sendable ([SessionCard]) -> Bool
-    ) async -> [SessionCard]? {
-        await provider.snapshots().first(where: matches)
-    }
-
     private func send(
         _ hook: AntigravityHook, _ fields: [String: Any] = [:], pid: Int32? = nil, to provider: AntigravityProvider
     ) async {
         await provider.ingest(antigravityEnvelope(hook, fields, context: HookContext(hostPID: pid)))
-    }
-
-    private func sleeper() throws -> Process {
-        let process = Process()
-        process.executableURL = URL(filePath: "/bin/sleep")
-        process.arguments = ["60"]
-        try process.run()
-        return process
     }
 
     @Test("a subagent gets no card, and does not end the turn it works for")
@@ -33,7 +19,7 @@ struct AntigravityProviderTests {
         await send(.stop, ["fullyIdle": false], to: provider)
         await send(.stop, ["conversationId": "child"], to: provider)
         await send(.invocation, ["conversationId": "last", "rootConversationId": "last"], to: provider)
-        let cards = await first(provider) { $0.count > 1 }
+        let cards = await provider.firstCards { $0.count > 1 }
         #expect(cards?.map(\.id) == ["antigravity-c", "antigravity-last"])
         #expect(cards?.map(\.phase) == [.thinking, .thinking])
     }
@@ -49,14 +35,14 @@ struct AntigravityProviderTests {
         // Antigravity goes on with interrupted turns once it runs again.
         await send(.invocation, ["conversationId": "moved", "rootConversationId": "moved"], pid: other.processIdentifier, to: provider)
         kill(app.processIdentifier, SIGKILL)
-        #expect(await first(provider) { $0.map(\.id) == ["antigravity-moved"] } != nil)
+        #expect(await provider.firstCards { $0.map(\.id) == ["antigravity-moved"] } != nil)
     }
 
     @Test("a turn that stays silent for too long ends without counting as finished")
     func silence() async {
         let provider = AntigravityProvider(silenceLimit: .milliseconds(50))
         await send(.stop, ["fullyIdle": false], to: provider)
-        let cards = await first(provider) { $0.first?.phase == .done }
+        let cards = await provider.firstCards { $0.first?.phase == .done }
         #expect(cards?.first?.finishedAt == nil)
     }
 
@@ -87,7 +73,7 @@ struct AntigravityProviderTests {
         """.utf8).write(to: file)
         let provider = AntigravityProvider()
         await send(.stop, ["transcriptPath": file.path(percentEncoded: false)], to: provider)
-        let card = await first(provider) { $0.first?.exchange.replySummary != nil }?.first
+        let card = await provider.firstCards { $0.first?.exchange.replySummary != nil }?.first
         #expect(card?.exchange == SessionExchange(prompt: "Hi", replySummary: "**Hello**"))
         #expect(card?.finishedAt == Date(timeIntervalSince1970: 0))
     }
@@ -114,6 +100,6 @@ struct AntigravityProviderTests {
             "Stop: Missing transcriptPath", "Stop: Missing lastUserInput", "Stop: Missing fullyIdle",
             "Stop: Unknown terminationReason",
         ])
-        #expect(await first(provider) { $0.first?.phase == .done } != nil)
+        #expect(await provider.firstCards { $0.first?.phase == .done } != nil)
     }
 }

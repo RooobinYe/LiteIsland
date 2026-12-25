@@ -41,42 +41,29 @@ struct AntigravityEvent {
 
     /// - Parameter reportDrift: Receives the name of anything missing or unknown, never a value.
     init?(_ envelope: RawHookEnvelope, reportDrift: (String) -> Void) {
-        guard let hook = AntigravityHook(rawValue: envelope.eventName) else {
-            reportDrift("Unknown event")
-            return nil
-        }
-        guard let payload = try? JSONSerialization.jsonObject(with: Data(envelope.payloadJSON.utf8)) as? [String: Any]
-        else {
-            reportDrift("Payload is not a JSON object")
-            return nil
-        }
-        func string(_ key: String) -> String? {
-            (payload[key] as? String).flatMap { $0.isEmpty ? nil : $0 }
-        }
-        guard let conversationID = string("conversationId") else {
-            reportDrift("Missing conversationId")
-            return nil
-        }
-        self.hook = hook
-        self.conversationID = conversationID
-        rootConversationID = string("rootConversationId").flatMap { $0 == conversationID ? nil : $0 }
-        model = string("modelName")
-        transcriptPath = string("transcriptPath")
+        guard let payload = HookPayload<AntigravityHook>(
+            envelope, sessionKey: "conversationId", reportDrift: reportDrift
+        ) else { return nil }
+        hook = payload.hook
+        conversationID = payload.sessionID
+        rootConversationID = payload.string("rootConversationId").flatMap { $0 == payload.sessionID ? nil : $0 }
+        model = payload.string("modelName")
+        transcriptPath = payload.string("transcriptPath")
         date = envelope.capturedAt
         if transcriptPath == nil { reportDrift("Missing transcriptPath") }
         let input = payload["lastUserInput"] as? String
         hasInput = input != nil
-        prompt = input.flatMap(AntigravityPrompt.singleLine)
+        prompt = input.flatMap(CardText.singleLine)
         if input == nil { reportDrift("Missing lastUserInput") }
 
         if hook == .stop {
             let isIdle = payload["fullyIdle"] as? Bool
             if isIdle == nil { reportDrift("Missing fullyIdle") }
-            let reason = string("terminationReason")
+            let reason = payload.string("terminationReason")
             switch reason {
             case "ERROR":
                 end = .failed
-                error = string("error")
+                error = payload.string("error")
             case "USER_CANCELED":
                 end = .interrupted
             default:
@@ -86,7 +73,7 @@ struct AntigravityEvent {
         }
 
         let workspaces = payload["workspacePaths"] as? [String]
-        title = (workspaces?.first ?? string("cwd")).flatMap(Self.projectName)
+        title = (workspaces?.first ?? payload.string("cwd")).flatMap(Self.projectName)
         hostPID = envelope.context?.hostPID
         // There is no link to an existing conversation, only one that starts a new one.
         focusTarget = envelope.context?.defaultFocusTarget
@@ -104,21 +91,6 @@ struct AntigravityEvent {
         }
         // Conversations outside of a project get a folder of their own.
         if path.contains(/\/\.gemini\/[^\/]+\/brain\/[^\/]+\/scratch/) { return "Scratch" }
-        let name = URL(filePath: path).lastPathComponent
-        return name.isEmpty || name == "/" ? nil : name
-    }
-}
-
-enum AntigravityPrompt {
-    /// Far more than the one line on a card can show.
-    private static let maximumCharacters = 500
-
-    /// - Returns: `nil` if there is no text, as for a prompt that is only an image.
-    static func singleLine(_ text: some StringProtocol) -> String? {
-        let line = text.drop(while: \.isWhitespace)
-            .prefix(maximumCharacters)
-            .split(whereSeparator: \.isWhitespace)
-            .joined(separator: " ")
-        return line.isEmpty ? nil : line
+        return CardText.folderName(of: path)
     }
 }

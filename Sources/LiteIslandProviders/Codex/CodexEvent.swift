@@ -52,30 +52,15 @@ struct CodexEvent {
     /// - Parameter reportDrift: Receives the name of anything missing or unknown, never a value.
     /// - Returns: `nil` also for conversations that Codex holds with itself.
     init?(_ envelope: RawHookEnvelope, reportDrift: (String) -> Void) {
-        guard let hook = CodexHook(rawValue: envelope.eventName) else {
-            reportDrift("Unknown event")
-            return nil
-        }
-        guard let payload = try? JSONSerialization.jsonObject(with: Data(envelope.payloadJSON.utf8)) as? [String: Any]
-        else {
-            reportDrift("Payload is not a JSON object")
-            return nil
-        }
-        func string(_ key: String) -> String? {
-            (payload[key] as? String).flatMap { $0.isEmpty ? nil : $0 }
-        }
-        guard let sessionID = string("session_id") else {
-            reportDrift("Missing session_id")
-            return nil
-        }
+        guard let payload = HookPayload<CodexHook>(envelope, reportDrift: reportDrift) else { return nil }
         let context = envelope.context
         let isDesktop = context?.bundleIdentifier == Self.desktopApp && context?.tty == nil
-        self.hook = hook
-        self.sessionID = sessionID
-        turnID = string("turn_id")
-        subagentID = string("agent_id")
-        model = string("model")
-        transcriptPath = string("transcript_path")
+        hook = payload.hook
+        sessionID = payload.sessionID
+        turnID = payload.string("turn_id")
+        subagentID = payload.string("agent_id")
+        model = payload.string("model")
+        transcriptPath = payload.string("transcript_path")
         hostPID = context?.hostPID
         bundleIdentifier = context?.bundleIdentifier
         tty = context?.tty
@@ -86,7 +71,7 @@ struct CodexEvent {
         if isDesktop, payload["transcript_path"] is NSNull { return nil }
         // Reviews, such as the automatic ones of approvals (`guardian`), run in a thread of their own
         // under the user's session ID. They would replace the prompt, and never report their end.
-        let threadID = string("thread_id") ?? transcriptPath.flatMap(Self.threadID)
+        let threadID = payload.string("thread_id") ?? transcriptPath.flatMap(Self.threadID)
         if subagentID == nil, let threadID, threadID != sessionID { return nil }
 
         switch hook {
@@ -97,26 +82,26 @@ struct CodexEvent {
                 reportDrift("Missing prompt")
             }
         case .request, .response:
-            if let kind = string("kind").flatMap(RequestKind.init) {
+            if let kind = payload.string("kind").flatMap(RequestKind.init) {
                 requestKind = kind
             } else {
                 reportDrift("Unknown kind")
             }
             guard hook == .response else { break }
-            switch string("status") {
+            switch payload.string("status") {
             case "completed", "cancelled": break
-            case "failed": failure = CodexText.message(ofError: string("error") ?? "The request failed.")
+            case "failed": failure = CodexText.message(ofError: payload.string("error") ?? "The request failed.")
             default: reportDrift("Unknown status")
             }
         case .stop:
             if payload["last_assistant_message"] == nil { reportDrift("Missing last_assistant_message") }
-            reply = string("last_assistant_message").flatMap(CodexText.reply)
+            reply = payload.string("last_assistant_message").flatMap(CodexText.reply)
         case .question, .permission, .interrupt, .sessionEnd:
             break
         }
 
-        cwd = string("cwd")
-        title = cwd.flatMap(Self.projectName)
+        cwd = payload.string("cwd")
+        title = cwd.flatMap(CardText.folderName)
         focusTarget = isDesktop
             ? .desktopApp(
                 bundleIdentifier: Self.desktopApp, deepLink: DeepLink(prefix: "codex://threads/", id: sessionID)
@@ -128,11 +113,6 @@ struct CodexEvent {
     private static func threadID(inTranscriptPath path: String) -> String? {
         path.firstMatch(of: /([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\.jsonl$/).map { String($0.output.1) }
     }
-
-    private static func projectName(_ path: String) -> String? {
-        let name = URL(filePath: path).lastPathComponent
-        return name.isEmpty || name == "/" ? nil : name
-    }
 }
 
 enum CodexText {
@@ -143,11 +123,7 @@ enum CodexText {
            let heading = prompt.firstMatch(of: /(?:^|\n)## My request(?: for Codex)?:\s*/) {
             text = prompt[heading.range.upperBound...]
         }
-        let typed = text.drop(while: \.isWhitespace)
-            .prefix(maximumCharacters)
-            .split(whereSeparator: \.isWhitespace)
-            .joined(separator: " ")
-        return typed.isEmpty ? nil : typed
+        return CardText.singleLine(text)
     }
 
     /// The reply without instructions to Codex Desktop, such as `::git-commit{cwd="/repo"}`.
@@ -165,7 +141,4 @@ enum CodexText {
         }
         return (try? JSONDecoder().decode(Answer.self, from: Data(error.utf8)))?.error.message ?? error
     }
-
-    /// Far more than the one line on a card can show.
-    private static let maximumCharacters = 500
 }

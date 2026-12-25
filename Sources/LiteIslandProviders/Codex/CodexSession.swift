@@ -3,7 +3,7 @@ import LiteIslandCore
 
 /// State of one conversation. Changes only through hooks; the transcript merely fills in text and
 /// tells who decides on approvals.
-struct CodexSession {
+struct CodexSession: AgentSession {
     /// How the turn seems to have ended. It counts once Codex has stayed silent for `delay`.
     private struct Outcome {
         var phase: SessionPhase
@@ -43,7 +43,6 @@ struct CodexSession {
     private var approvesAutomatically = false
     private var finishedAt: Date?
 
-    /// - Returns: `nil` for events that are no activity in a conversation LiteIsland does not know yet.
     init?(startingWith event: CodexEvent) {
         // The main conversation may long be at rest, and its next event brings the card.
         guard event.subagentID == nil else { return nil }
@@ -61,7 +60,8 @@ struct CodexSession {
         questions.isEmpty && (approvals.isEmpty || approvesAutomatically) ? turn : .waiting
     }
 
-    /// How long the session may stay silent before `settle` applies, or nil if it may forever.
+    var processIDs: [Int32] { [hostPID, terminal?.pid].compactMap(\.self) }
+
     func patience(silenceLimit: Duration) -> Duration? {
         outcome?.delay ?? (phase == .thinking ? silenceLimit : nil)
     }

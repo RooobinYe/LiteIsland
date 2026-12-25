@@ -38,33 +38,18 @@ struct PiEvent {
 
     /// - Parameter reportDrift: Receives the name of anything missing or unknown, never a value.
     init?(_ envelope: RawHookEnvelope, reportDrift: (String) -> Void) {
-        guard let hook = PiHook(rawValue: envelope.eventName) else {
-            reportDrift("Unknown event")
-            return nil
-        }
-        guard let payload = try? JSONSerialization.jsonObject(with: Data(envelope.payloadJSON.utf8)) as? [String: Any]
-        else {
-            reportDrift("Payload is not a JSON object")
-            return nil
-        }
-        func string(_ key: String) -> String? {
-            (payload[key] as? String).flatMap { $0.isEmpty ? nil : $0 }
-        }
-        guard let sessionID = string("session_id") else {
-            reportDrift("Missing session_id")
-            return nil
-        }
-        self.hook = hook
-        self.sessionID = sessionID
-        prompt = string("prompt").flatMap(Self.singleLine)
-        reply = string("reply")
-        error = string("error")
-        model = string("model")
+        guard let payload = HookPayload<PiHook>(envelope, reportDrift: reportDrift) else { return nil }
+        hook = payload.hook
+        sessionID = payload.sessionID
+        prompt = payload.string("prompt").flatMap(CardText.singleLine)
+        reply = payload.string("reply")
+        error = payload.string("error")
+        model = payload.string("model")
         date = envelope.capturedAt
 
         switch hook {
         case .message:
-            role = string("role").flatMap(Role.init)
+            role = payload.string("role").flatMap(Role.init)
             if role == nil { reportDrift("Missing or unknown role") }
             if model == nil { reportDrift("Missing model") }
         case .settled:
@@ -76,11 +61,11 @@ struct PiEvent {
         let context = envelope.context
         hostPID = context?.hostPID
         // A resumed session may belong to another folder than the one Pi was started in.
-        title = (string("cwd") ?? context?.cwd).flatMap(Self.projectName)
+        title = (payload.string("cwd") ?? context?.cwd).flatMap(CardText.folderName)
         focusTarget = context?.defaultFocusTarget
     }
 
-    private static func outcome(of payload: [String: Any], reportDrift: (String) -> Void) -> Outcome {
+    private static func outcome(of payload: HookPayload<PiHook>, reportDrift: (String) -> Void) -> Outcome {
         guard let isAborted = payload["aborted"] as? Bool else {
             reportDrift("Missing aborted")
             return .completed
@@ -94,18 +79,5 @@ struct PiEvent {
             reportDrift("Missing or unknown reason")
             return .completed
         }
-    }
-
-    private static func projectName(_ path: String) -> String? {
-        let name = URL(filePath: path).lastPathComponent
-        return name.isEmpty || name == "/" ? nil : name
-    }
-
-    /// Far more than the one line on a card can show.
-    private static let maximumPromptCharacters = 500
-
-    private static func singleLine(_ text: String) -> String? {
-        let line = text.prefix(maximumPromptCharacters).split(whereSeparator: \.isWhitespace).joined(separator: " ")
-        return line.isEmpty ? nil : line
     }
 }

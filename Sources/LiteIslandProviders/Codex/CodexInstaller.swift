@@ -46,19 +46,19 @@ public struct CodexInstaller: AgentInstaller {
         try FileManager.default.createDirectory(
             at: installedBridge.deletingLastPathComponent(), withIntermediateDirectories: true
         )
-        try Self.write(bridge, to: installedBridge, permissions: 0o755)
+        try AtomicFile.write(bridge, to: installedBridge, permissions: 0o755)
 
         for event in Set(file.hooks.keys).subtracting(CodexHook.allCases.map(\.rawValue)) {
             removeOwn(from: &file.hooks[event, default: []])
         }
         for hook in CodexHook.allCases { add(hook, to: &file.hooks[hook.rawValue, default: []]) }
-        try file.save(using: Self.write)
+        try file.save()
     }
 
     public func uninstall() throws {
         var file = try HooksFile(in: configuration)
         for event in file.hooks.keys { removeOwn(from: &file.hooks[event, default: []]) }
-        try file.save(using: Self.write)
+        try file.save()
         do {
             try FileManager.default.removeItem(at: installedBridge)
         } catch CocoaError.fileNoSuchFile {}
@@ -108,33 +108,13 @@ public struct CodexInstaller: AgentInstaller {
         ((handler as? [String: Any])?["command"] as? String)?.hasPrefix(commandPrefix) == true
     }
 
-    /// Stays silent if the bridge is gone, as for sessions that are still open after disconnecting.
     private func command(for hook: CodexHook) -> String {
         "\(commandPrefix) --event \(hook.rawValue)"
     }
 
     private var commandPrefix: String {
         let path = installedBridge.path(percentEncoded: false).replacing("'", with: #"'\''"#)
-        return "[ ! -x '\(path)' ] || '\(path)' --agent codex"
-    }
-
-    // MARK: - Files
-
-    /// Replaces the file in one step, and only if it differs.
-    private static func write(_ data: Data, to file: URL, permissions: Int) throws {
-        let path = file.path(percentEncoded: false)
-        let current = try? FileManager.default.attributesOfItem(atPath: path)[.posixPermissions] as? Int
-        if current == permissions, FileManager.default.contents(atPath: path) == data { return }
-        let temporary = file.deletingLastPathComponent().appending(path: ".\(file.lastPathComponent).liteisland")
-        let temporaryPath = temporary.path(percentEncoded: false)
-        // Left over from an interrupted attempt.
-        try? FileManager.default.removeItem(at: temporary)
-        let attributes: [FileAttributeKey: Any] = [.posixPermissions: permissions]
-        guard FileManager.default.createFile(atPath: temporaryPath, contents: data, attributes: attributes),
-              rename(temporaryPath, path) == 0 else {
-            try? FileManager.default.removeItem(at: temporary)
-            throw CocoaError(.fileWriteUnknown, userInfo: [NSURLErrorKey: file])
-        }
+        return bridgeCommand("'\(path)'")
     }
 }
 
@@ -178,7 +158,7 @@ private struct HooksFile {
     }
 
     /// Leaves a file alone that says the same already, and removes one that has nothing left in it.
-    func save(using write: (Data, URL, Int) throws -> Void) throws {
+    func save() throws {
         var root = root
         let previous = root["hooks"] as? [String: [Any]] ?? [:]
         // An event that was listed without any hooks before stays that way.
@@ -187,7 +167,6 @@ private struct HooksFile {
         guard original != root as NSDictionary else { return }
         if hooks.isEmpty, root.count == 1, !isLink { return try FileManager.default.removeItem(at: url) }
         if original == nil, root.isEmpty { return }
-        let options: JSONSerialization.WritingOptions = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
-        try write(JSONSerialization.data(withJSONObject: root, options: options), url, permissions)
+        try AtomicFile.write(AtomicFile.json(root), to: url, permissions: permissions)
     }
 }

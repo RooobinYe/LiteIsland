@@ -25,9 +25,8 @@ struct ClaudeSessionTests {
     }
 
     private func events(of fixture: String) throws -> [ClaudeEvent] {
-        let url = try #require(Bundle.module.url(forResource: fixture, withExtension: "jsonl", subdirectory: "Fixtures"))
-        return try Data(contentsOf: url).split(separator: UInt8(ascii: "\n")).map { line in
-            try #require(ClaudeEvent(HookWire.decode(Data(line))) { Issue.record("Drift: \($0)") })
+        try recording(fixture, of: .claude).map {
+            try #require(ClaudeEvent($0) { Issue.record("Drift: \($0)") })
         }
     }
 
@@ -174,25 +173,17 @@ struct ClaudeSessionTests {
     }
 }
 
-func envelope(
-    _ name: String, payload: String, context: HookContext? = nil, at seconds: TimeInterval = 0
+func claudeEnvelope(
+    _ hook: ClaudeHook, _ fields: [String: Any] = [:], context: HookContext? = nil, at seconds: TimeInterval = 0
 ) -> RawHookEnvelope {
-    RawHookEnvelope(
-        agent: .claude, eventName: name, capturedAt: Date(timeIntervalSince1970: seconds),
-        payloadJSON: payload, context: context
-    )
-}
-
-func payload(_ fields: [String: Any] = [:]) -> String {
     let complete: [String: Any] = [
         "session_id": "s", "prompt_id": "p", "transcript_path": "/nowhere", "prompt": "Hi", "background_tasks": [Any](),
     ]
-    let data = try? JSONSerialization.data(withJSONObject: complete.merging(fields) { $1 })
-    return String(decoding: data ?? Data(), as: UTF8.self)
+    return envelope(.claude, hook.rawValue, complete.merging(fields) { $1 }, context: context, at: seconds)
 }
 
 private func event(
     _ hook: ClaudeHook, _ fields: [String: Any] = [:], context: HookContext? = nil, at seconds: TimeInterval = 0
 ) throws -> ClaudeEvent {
-    try #require(ClaudeEvent(envelope(hook.rawValue, payload: payload(fields), context: context, at: seconds)) { _ in })
+    try #require(ClaudeEvent(claudeEnvelope(hook, fields, context: context, at: seconds)) { _ in })
 }

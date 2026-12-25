@@ -8,27 +8,17 @@ enum ClaudeTranscript {
         var model: String?
     }
 
-    private static let windowSize: UInt64 = 256 * 1024
-
     /// - Parameter promptID: The current turn. Text from earlier turns is left out.
     @concurrent
     static func read(path: String, promptID: String?) async -> Excerpt {
-        guard let file = FileHandle(forReadingAtPath: path) else { return Excerpt() }
-        defer { try? file.close() }
-        guard let size = try? file.seekToEnd() else { return Excerpt() }
-        let start = size > windowSize ? size - windowSize : 0
-        guard (try? file.seek(toOffset: start)) != nil, let window = try? file.readToEnd() else { return Excerpt() }
-        return excerpt(from: window, promptID: promptID)
+        await TranscriptTail.read(path: path).map { excerpt(from: $0, promptID: promptID) } ?? Excerpt()
     }
 
-    /// A line cut off by the window is not valid JSON and therefore skipped.
     static func excerpt(from window: Data, promptID: String?) -> Excerpt {
         var excerpt = Excerpt()
         var hasSeenCurrentTurn = false
-        for line in window.split(separator: UInt8(ascii: "\n")).reversed() {
-            guard let entry = try? JSONDecoder().decode(Entry.self, from: line), entry.isSidechain != true,
-                  let message = entry.message
-            else { continue }
+        for entry in TranscriptTail.entries(Entry.self, in: window) where entry.isSidechain != true {
+            guard let message = entry.message else { continue }
             switch entry.type {
             case "assistant":
                 // Error messages name a placeholder such as `<synthetic>`.

@@ -9,12 +9,9 @@ import Testing
 @Suite("Antigravity session")
 struct AntigravitySessionTests {
     private func cards(replaying fixture: String) throws -> [SessionCard] {
-        let url = try #require(Bundle.module.url(
-            forResource: fixture, withExtension: "jsonl", subdirectory: "Fixtures/Antigravity"
-        ))
-        let events = try Data(contentsOf: url).split(separator: UInt8(ascii: "\n")).map { line in
-            try #require(AntigravityEvent(HookWire.decode(Data(line))) { Issue.record("Drift: \($0)") })
-        }.filter { $0.rootConversationID == nil }
+        let events = try recording(fixture, of: .antigravity)
+            .map { try #require(AntigravityEvent($0) { Issue.record("Drift: \($0)") }) }
+            .filter { $0.rootConversationID == nil }
         var session = try #require(AntigravitySession(startingWith: events[0]))
         return [session.card] + events.dropFirst().map {
             session.apply($0)
@@ -254,11 +251,7 @@ func antigravityEnvelope(
         "modelName": "gemini-3.8-flash-medium", "workspacePaths": [String](), "cwd": "/Users/me/demo",
     ]
     if hook == .stop { payload.merge(["terminationReason": "NO_TOOL_CALL", "fullyIdle": true, "error": ""]) { $1 } }
-    let data = try? JSONSerialization.data(withJSONObject: payload.merging(fields) { $1 })
-    return RawHookEnvelope(
-        agent: .antigravity, eventName: hook.rawValue, capturedAt: Date(timeIntervalSince1970: seconds),
-        payloadJSON: String(decoding: data ?? Data(), as: UTF8.self), context: context
-    )
+    return envelope(.antigravity, hook.rawValue, payload.merging(fields) { $1 }, context: context, at: seconds)
 }
 
 private func invocation(

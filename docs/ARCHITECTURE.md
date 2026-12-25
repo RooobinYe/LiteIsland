@@ -74,6 +74,13 @@
 ### Law 2 — Provider-Owned Private State Machines → Immutable Projections
 Each agent owns its complete internal state machine inside its own `actor`. Quirks (silent thinking, background compaction, guardian filtering, background task Stop retention) never leak into `SessionHub`. Each provider emits session state only as immutable `[SessionCard]` snapshots over `AsyncStream`; schema drift travels on a separate diagnostic stream (Law 6).
 
+What does not depend on the agent exists once, next to the providers:
+* `SessionTracking` publishes cards, runs the silence timers, watches processes, and reads transcripts. The meaning of an event stays with the agent's own `AgentSession`.
+* `HookPayload`, `CardText`, and `TranscriptTail` decode payloads, shorten text, and read the end of a transcript.
+* `OwnedFolder` installs and removes a folder that carries LiteIsland's mark, and never touches one without it. `AtomicFile` replaces single files.
+
+A quirk of one agent belongs into its folder, never into these as a flag.
+
 ### Law 3 — Strict Fire-and-Forget Transport (`< 5 ms`)
 Because LiteIsland never blocks agents for interactive approvals, `liteisland-bridge` is strictly one-way:
 1. Read stdin to EOF, so the agent never sees a broken pipe. A 250 ms safety net covers callers that never close stdin; it is the only case allowed past the 50 ms budget.
@@ -136,10 +143,10 @@ LiteIsland/
 │   ├── SECURITY.md
 │   └── ROADMAP.md
 ├── Sources/
-│   ├── LiteIslandCore/         # Pure value models, HookContext, Provider protocol, SessionHub (~400 LOC)
+│   ├── LiteIslandCore/         # Pure value models, HookContext, Provider protocol, SessionHub, process lookup (~400 LOC)
 │   ├── LiteIslandTransport/    # Unix socket server, NDJSON framing, recorder/replayer (~400 LOC)
 │   ├── LiteIslandFocus/        # FocusRouter: NSWorkspace, AXUIElement, osascript (~250 LOC)
-│   ├── LiteIslandProviders/    # Autonomous providers (each self-contained: FSM + Installer + Tailer), AgentInstaller protocol, kqueue watcher
+│   ├── LiteIslandProviders/    # Autonomous providers (each with its own FSM, events, installer, and tailer) on shared, agent-neutral mechanics
 │   │   ├── Claude/
 │   │   ├── Codex/
 │   │   ├── Antigravity/

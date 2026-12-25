@@ -8,10 +8,7 @@ import Testing
 @Suite("Pi session")
 struct PiSessionTests {
     private func events(of fixture: String) throws -> [PiEvent] {
-        let url = try #require(Bundle.module.url(forResource: fixture, withExtension: "jsonl", subdirectory: "Fixtures/Pi"))
-        return try Data(contentsOf: url).split(separator: UInt8(ascii: "\n")).map { line in
-            try #require(PiEvent(HookWire.decode(Data(line))) { Issue.record("Drift: \($0)") })
-        }
+        try recording(fixture, of: .pi).map { try #require(PiEvent($0) { Issue.record("Drift: \($0)") }) }
     }
 
     /// The card after every event, with nil while there is none.
@@ -169,11 +166,7 @@ func piEnvelope(
     _ name: String, _ fields: [String: Any] = [:], context: HookContext? = nil, at seconds: TimeInterval = 0
 ) -> RawHookEnvelope {
     let payload = ["session_id": "s", "model": "m", "aborted": false].merging(fields) { $1 }
-    let data = try? JSONSerialization.data(withJSONObject: payload)
-    return RawHookEnvelope(
-        agent: .pi, eventName: name, capturedAt: Date(timeIntervalSince1970: seconds),
-        payloadJSON: String(decoding: data ?? Data(), as: UTF8.self), context: context
-    )
+    return envelope(.pi, name, payload, context: context, at: seconds)
 }
 
 private func event(

@@ -41,10 +41,7 @@ struct CodexSessionTests {
 
     /// Fails on any drift, and leaves out what Codex does on its own.
     private func events(of fixture: String) throws -> [CodexEvent] {
-        let url = Bundle.module.url(forResource: fixture, withExtension: "jsonl", subdirectory: "Fixtures/Codex")
-        return try Data(contentsOf: try #require(url)).split(separator: UInt8(ascii: "\n")).compactMap { line in
-            try CodexEvent(HookWire.decode(Data(line))) { Issue.record("Drift: \($0)") }
-        }
+        try recording(fixture, of: .codex).compactMap { CodexEvent($0) { Issue.record("Drift: \($0)") } }
     }
 
     @Test("recorded turns", arguments: [
@@ -329,9 +326,5 @@ func codexEnvelope(
         "session_id": "s", "turn_id": "t", "transcript_path": "/nowhere", "model": "gpt-mock", "prompt": "Hi",
         "kind": "sampling", "status": "completed", "last_assistant_message": "Bye",
     ]
-    let data = try? JSONSerialization.data(withJSONObject: complete.merging(fields) { $1 })
-    return RawHookEnvelope(
-        agent: .codex, eventName: hook.rawValue, capturedAt: Date(timeIntervalSince1970: seconds),
-        payloadJSON: String(decoding: data ?? Data(), as: UTF8.self), context: context
-    )
+    return envelope(.codex, hook.rawValue, complete.merging(fields) { $1 }, context: context, at: seconds)
 }
