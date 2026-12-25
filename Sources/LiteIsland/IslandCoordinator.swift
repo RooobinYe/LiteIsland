@@ -13,10 +13,13 @@ import os
 final class IslandCoordinator {
     private static let logger = Logger(subsystem: "com.rooobinye.liteisland", category: "app")
 
+    /// Enough to notice it and read the first lines. Pointing at the island keeps it open.
+    private static let noticeDuration = Duration.seconds(8)
+
     private let hub = SessionHub()
     private let viewModel = IslandViewModel()
     private let focusRouter = FocusRouter()
-    private var notch: NotchPanelController<CollapsedNotchView, ExpandedSessionListView>?
+    private var notch: NotchPanelController<CollapsedNotchView, ExpandedSessionListView, FinishedSessionView>?
     private var transport: HookTransport?
     private(set) var isCapturing = false
     /// Signs that an agent has changed its hooks since LiteIsland was built.
@@ -70,10 +73,23 @@ final class IslandCoordinator {
             CollapsedNotchView(viewModel: viewModel)
         } expandedContent: { [viewModel, weak self] in
             ExpandedSessionListView(viewModel: viewModel) { card in self?.open(card) }
+        } noticeContent: { [viewModel, weak self] in
+            FinishedSessionView(viewModel: viewModel) { card in self?.open(card) }
         }
         self.notch = notch
 
-        Task { [viewModel, hub] in await viewModel.follow(hub) }
+        Task { [viewModel, hub] in
+            await viewModel.follow(hub) { card in
+                // The first session of all may be the one that has just finished.
+                notch.isPresented = true
+                notch.showNotice(for: Self.noticeDuration) { viewModel.notice = card }
+            }
+        }
+        Task { [viewModel] in
+            for await isCurrent in Observations({ viewModel.isNoticeCurrent }) where !isCurrent {
+                notch.dismissNotice()
+            }
+        }
         Task { [viewModel] in
             for await hasSessions in Observations({ !viewModel.cards.isEmpty }) {
                 notch.isPresented = hasSessions

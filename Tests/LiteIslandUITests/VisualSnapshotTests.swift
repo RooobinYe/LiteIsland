@@ -52,6 +52,16 @@ struct VisualSnapshotTests {
         try save(expandedIsland(viewModel, content: list), as: "expanded-\(scene)")
     }
 
+    @Test("notice", arguments: [Scene.mixed, .longMarkdown, .error])
+    func notice(scene: Scene) throws {
+        for card in scene.cards where !card.phase.isActive {
+            let viewModel = IslandViewModel(cards: scene.cards)
+            viewModel.notice = card
+            let content = FinishedSessionView(viewModel: viewModel, onSelect: { _ in })
+            try save(expandedIsland(viewModel, content: content), as: "notice-\(scene)-\(card.title.prefix(12))")
+        }
+    }
+
     @Test("hovered rows")
     func hovered() throws {
         let cards = [PreviewFixtures.mixed[2], PreviewFixtures.longMarkdown[1], PreviewFixtures.error[0]]
@@ -75,7 +85,8 @@ struct VisualSnapshotTests {
             display: Self.notched,
             pointerLocation: { CGPoint(x: 756, y: 982) },
             collapsedContent: { CollapsedNotchView(viewModel: viewModel) },
-            expandedContent: { ExpandedSessionListView(viewModel: viewModel, onSelect: { _ in }) }
+            expandedContent: { ExpandedSessionListView(viewModel: viewModel, onSelect: { _ in }) },
+            noticeContent: { FinishedSessionView(viewModel: viewModel, onSelect: { _ in }) }
         )
         defer { panel.close() }
         // Lets the island measure its content and finish animating.
@@ -125,7 +136,7 @@ struct VisualSnapshotTests {
         let shell = NotchShellView(
             state: state,
             collapsedContent: { Color.clear.frame(width: 36, height: 10) },
-            expandedContent: { EmptyView() },
+            expandedContent: { EmptyView() }, noticeContent: { EmptyView() },
             onLayoutChange: { _ in }
         )
         let reference = layout.shape.fill(.black)
@@ -151,7 +162,7 @@ struct VisualSnapshotTests {
         // The view is drawn before it could report any measurements.
         state.collapsedWidth = NSHostingController(rootView: content).view.fittingSize.width
         return NotchShellView(
-            state: state, collapsedContent: { content }, expandedContent: { EmptyView() }, onLayoutChange: { _ in }
+            state: state, collapsedContent: { content }, expandedContent: { EmptyView() }, noticeContent: { EmptyView() }, onLayoutChange: { _ in }
         )
         .frame(width: 400, height: 48)
         .overlay(alignment: .top) {

@@ -273,7 +273,7 @@ private struct AgentCard: View {
 
     var body: some View {
         SetupCard(title: agent.displayName, detail: detail, height: 60) {
-            Image(systemName: agent.symbolName).font(.system(size: 18, weight: .medium))
+            AgentIcon(agent: agent, size: 21)
         } trailing: {
             switch connection {
             case .unavailable, .notDetected:
@@ -353,7 +353,7 @@ private struct MiniatureNotch: View {
             Circle().frame(width: 10, height: 10)
             Capsule().frame(width: 60 + 50 * prominence, height: 7)
             Spacer()
-            Capsule().frame(width: 34, height: 12)
+            Capsule().frame(width: 34, height: 7)
         }
         .foregroundStyle(.white.opacity(prominence))
         .padding(.horizontal, 12)

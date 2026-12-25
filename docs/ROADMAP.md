@@ -133,6 +133,7 @@ The **Known inputs** below were learned from `CodeIsland` and from inspecting li
 - Confirmed inputs (Claude Code 2.1.358; fixtures recorded from Claude Desktop's engine):
   - Claude Code loads `~/.claude/skills/<name>/` as a plugin by itself. Open sessions only pick it up after `/reload-plugins`.
   - `Stop` carries `last_assistant_message` and `background_tasks`, and an interrupted turn fires `Interrupt` instead. Before 2.1.335 there is no `Interrupt` and no `model`; unknown hook names are ignored, so one installation serves every version. There, an interrupted turn stays `.thinking` until the next prompt or the silence limit.
+  - The output of a `! command` arrives as a prompt, and Claude answers it briefly. For a command that keeps running, Claude Desktop sends it only after 5 minutes. Such a turn stays hidden unless Claude starts to work on it.
   - Approving a permission request fires no event. The card stays `.waiting` until the approved tool has finished.
   - Claude Desktop keeps idle sessions running for hours, but ends them under memory pressure. Their cards go with them and return with the next prompt.
 - Known inputs: Claude Desktop runs the same engine and hooks as the CLI. Install hooks with `--capture-env CLAUDE_CODE_HOST_SESSION_ID`; `claude://code/continue?session=<that ID>` opens the exact Code-tab session, whereas the payload's `session_id` does not work there.

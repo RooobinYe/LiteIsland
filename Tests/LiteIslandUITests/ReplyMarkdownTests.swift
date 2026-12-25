@@ -65,31 +65,60 @@ struct ReplyMarkdownTests {
         String(repeating: "a  \n", count: 50),
         "- " + String(repeating: "a\\\n  ", count: 50),
         String(repeating: "中文回复没有空格，", count: 60),
-        Array(repeating: String(repeating: "字", count: 80), count: 8).joined(separator: "\n\n"),
+        Array(repeating: String(repeating: "字", count: 75), count: 8).joined(separator: "\n\n"),
     ]
 
     @Test("shortens long replies of any shape", arguments: longReplies)
     @MainActor func truncates(markdown: String) {
         let reply = ReplyMarkdown(markdown)
         #expect(reply.isTruncated)
-        #expect((1...8).contains(reply.blocks.count))
-        // The tallest reply that fits the budget: eight separate lines and the ellipsis.
-        let tallest = Array(repeating: "Line", count: 9).joined(separator: "\n\n")
+        #expect((1...10).contains(reply.blocks.count))
+        // The tallest reply that fits the budget: ten separate lines.
+        let tallest = Array(repeating: "Line", count: 10).joined(separator: "\n\n")
         #expect(height(of: markdown) <= height(of: tallest))
     }
 
     /// Height on a card in the expanded island.
     @MainActor private func height(of markdown: String) -> CGFloat {
-        let view = ReplyMarkdownView(markdown: markdown).font(.system(size: 12)).frame(width: 544)
+        let view = ReplyMarkdownView(markdown: markdown).font(.system(size: IslandMetrics.textSize)).frame(width: 521)
         return NSHostingView(rootView: view).fittingSize.height
     }
 
     @Test("counts hard line breaks and wide characters as they are displayed")
     func lineBudget() {
-        #expect(!ReplyMarkdown(Array(repeating: "a", count: 8).joined(separator: "  \n")).isTruncated)
-        #expect(ReplyMarkdown(Array(repeating: "a", count: 9).joined(separator: "  \n")).isTruncated)
-        #expect(!ReplyMarkdown(String(repeating: "字", count: 42 * 8)).isTruncated)
-        #expect(ReplyMarkdown(String(repeating: "字", count: 42 * 8 + 1)).isTruncated)
+        #expect(!ReplyMarkdown(Array(repeating: "a", count: 10).joined(separator: "  \n")).isTruncated)
+        #expect(ReplyMarkdown(Array(repeating: "a", count: 11).joined(separator: "  \n")).isTruncated)
+        #expect(!ReplyMarkdown(String(repeating: "字", count: 39 * 10)).isTruncated)
+        #expect(ReplyMarkdown(String(repeating: "字", count: 39 * 10 + 1)).isTruncated)
+    }
+
+    @Test("ends a shortened reply with an ellipsis, never with a heading")
+    func ellipsis() {
+        let lines = Array(repeating: "Line", count: 9).joined(separator: "\n\n")
+        for heading in ["## Next", "**Next**"] {
+            let reply = ReplyMarkdown(lines + "\n\n\(heading)\n\nMore")
+            #expect(reply.blocks.count == 9)
+            #expect(plainText(reply.blocks.last) == "Line…")
+        }
+    }
+
+    @Test("shortens a last line of a single character")
+    func shortLastLine() {
+        let reply = ReplyMarkdown(Array(repeating: "Line", count: 9).joined(separator: "\n\n") + "\n\na  \nb")
+        #expect(plainText(reply.blocks.last) == "a…")
+    }
+
+    @Test("summarizes a reply as running text", arguments: [
+        ("# Title\n\nIt **works** in\n`main`.\n\n- one\n- two\n\n```\ncode\n```", "It works in main. one · two"),
+        ("已完成。\n\n**验证：** 通过", "已完成。验证： 通过"),
+        ("**All good.**\n\n**Checks**\n\nPassed", "All good. Passed"),
+        ("# Only a title", "Only a title"),
+        ("```\nlet a = 1\n```", "let a = 1"),
+        ("| A | B |\n| - | - |\n| 1 | 2 |", "A · B"),
+        ("", ""),
+    ])
+    func summary(markdown: String, expected: String) {
+        #expect(ReplyMarkdown.summary(of: markdown) == expected)
     }
 
     @Test("survives malformed input", arguments: ["", "   \n", "```unterminated\ncode", "**bold", "[a](", "| a |\n| -"])

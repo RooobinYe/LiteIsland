@@ -10,11 +10,6 @@ struct ReplyMarkdownView: View {
             ForEach(Array(reply.blocks.enumerated()), id: \.offset) { _, block in
                 view(for: block)
             }
-            if reply.isTruncated {
-                Text("…")
-                    .foregroundStyle(Color.secondary)
-                    .accessibilityHidden(true)
-            }
         }
     }
 
@@ -34,7 +29,7 @@ struct ReplyMarkdownView: View {
             .padding(.leading, CGFloat(depth) * 14)
         case let .code(code):
             Text(code)
-                .font(.system(size: 11, design: .monospaced))
+                .font(.system(size: IslandMetrics.textSize, design: .monospaced))
                 .lineLimit(code.count { $0 == "\n" } + 1)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 8)

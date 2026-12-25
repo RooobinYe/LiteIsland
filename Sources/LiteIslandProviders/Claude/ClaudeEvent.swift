@@ -29,6 +29,8 @@ struct ClaudeEvent {
     var subagentID: String?
     /// Text typed by the user, or nil if Claude Code started the turn itself.
     var prompt: String?
+    /// The prompt is a shell command typed as `! command`, together with its output.
+    var isShellCommand = false
     var reply: String?
     var model: String?
     var transcriptPath: String?
@@ -76,6 +78,7 @@ struct ClaudeEvent {
         case .prompt:
             if let text = payload["prompt"] as? String {
                 prompt = ClaudePrompt.typedText(in: text)
+                isShellCommand = prompt?.hasPrefix("! ") == true && text.contains("<bash-input>")
             } else {
                 reportDrift("Missing prompt")
             }

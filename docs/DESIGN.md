@@ -38,9 +38,16 @@ LiteIsland follows **macOS 26+ Human Interface Guidelines (HIG)** with zero cust
 * **Resting sessions** leave the list after 30 minutes and return with their next activity.
 * **Flat Inset List:** No nested card-inside-card boxes, no dashed dividers, no heavy borders.
 * **One Exchange Per Card:**
-  * Header line: Agent icon/badge + project/workspace name + model label (muted) + phase chip (solid high-contrast chip when active; borderless muted chip when resting).
-  * Body: Compact single-line user prompt + compact Markdown reply summary (plain-text links so clicks always route to `FocusRouter`).
-  * Resting rows render in `.secondary` hierarchy (including muted Markdown code blocks/tables) and brighten smoothly to white on hover.
+  * The agent's logo stands in a column of its own, in the color of the text, so that all text shares one left edge. An SF Symbol stands in until an agent has a provider.
+  * Header line: project name + model label (muted) + phase, as plain text.
+  * Body: single-line user prompt (muted) + at most **2 lines** of the reply as running text, without headings, code, and tables.
+  * **One text size (13 pt)** for everything, including the counts beside the notch. Only weight and brightness set the parts apart. Color is reserved for the phase of sessions that need the user: orange for waiting, red for an error.
+  * Resting rows render in `.secondary` hierarchy and brighten smoothly to white on hover.
+
+### Finish Notice
+* When a session finishes its turn, successfully or not, the island opens by itself with only that session and at most **10 lines** of its reply as compact Markdown (links are plain text, so clicks always route to `FocusRouter`). A turn that the user interrupted opens nothing.
+* It closes after 8 seconds, or as soon as the session goes on. While the pointer is inside it stays open, and it closes once the pointer leaves. Pushing the top edge turns it into the full list.
+* It appears only on the display with the pointer, and never replaces what the user is looking at: an open list, or a notice under the pointer.
 
 ---
 
