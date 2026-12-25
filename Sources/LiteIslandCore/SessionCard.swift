@@ -17,6 +17,16 @@ public enum AgentKind: String, Codable, Sendable, CaseIterable, Hashable {
         case .pi: "Pi"
         }
     }
+
+    /// SF Symbol standing in for the agent's logo.
+    public var symbolName: String {
+        switch self {
+        case .claude: "asterisk"
+        case .codex: "terminal"
+        case .antigravity: "atom"
+        case .pi: "function"
+        }
+    }
 }
 
 /// Normalized lifecycle phase projected by a provider's private state machine.

@@ -5,7 +5,7 @@
 LiteIsland follows **macOS 26+ Human Interface Guidelines (HIG)** with zero custom skinning gimmicks:
 
 * **Native Materials First:** Embrace **Liquid Glass** (`glassEffect`, `GlassEffectContainer`) on floating surfaces (Onboarding / Setup panel, controls) and true **Dark Aqua** seamlessly merging into the physical hardware notch for the island shell itself.
-* **Semantic Hierarchy:** Use Apple semantic foregrounds (`.primary`, `.secondary`, `.tertiary`) and system fills instead of hardcoded `Color.white.opacity(...)` magic values.
+* **Semantic Hierarchy:** Use Apple semantic foregrounds (`.primary`, `.secondary`, `.tertiary`) and system fills instead of hardcoded `Color.white.opacity(...)` magic values. Exception: prominent content on the black island is `Color.white`, because Dark Aqua's `.primary` is only about 85% white and looks gray there.
 * **Strict Concentric Geometry:** Every nested container obeys `innerRadius = outerRadius - padding` (using macOS 26 `ConcentricRectangle` where appropriate, or explicit geometric constants such as `22 pt` outer shell, `8 pt` inset, `14 pt` row highlight).
 * **Chromatic Restraint:** Default to calm, neutral monochrome states. Reserve color strictly for high-signal states (e.g., error/attention edge accent or permission ready checkmark) so the notch never competes with the user's editor.
 * **macOS 27 Polish:** Where running on macOS 27+, respect `@Environment(\.appearsActive)` on standard floating windows (like Setup & Status) so inactive windows dim naturally.
@@ -23,16 +23,23 @@ LiteIsland follows **macOS 26+ Human Interface Guidelines (HIG)** with zero cust
 
 `NotchChrome` accepts two pure SwiftUI view builders (`collapsedContent` and `expandedContent`). It has **zero knowledge** of sessions, agents, or providers—meaning all UI work can be iterated inside Xcode Previews or a normal debug window.
 
+### Displays & Menu Bar Icons
+* Every display has its own island. Without a notch it is a small pill at the top center.
+* The island opens the moment the pointer arrives at the top screen edge anywhere across the collapsed island's visible width, which is derived from the layout and never a fixed number. Crossing it on the way to the menu bar does nothing. It starts closing the moment the pointer leaves, without a grace period.
+* Trigger and motion follow CodeIsland's `slim-fork`, except for its 150 ms closing delay, which felt sluggish: the shape opens with a slight bounce and closes without one, while the content fades in a beat behind it and out well ahead of it.
+* Menu bar icons are located through Accessibility, because macOS 27 no longer gives them separate windows. Without that permission the island does not avoid them, and it never prompts for it. This only matters on displays without a notch, where the pill slides to the nearest gap; beside a notch the island extends to the left only.
+
 ### Collapsed State (Idle & Active)
-* **No active sessions:** Completely hidden (or minimal top-edge presence only on push).
-* **Active sessions:** Compact monochrome indicator flanking the notch (subtle activity pulse for `.thinking` + crisp `.primary` active count).
+* **No sessions:** Completely hidden.
+* **Only resting sessions:** Nothing beside the notch (a 4 pt lip on displays without one); a push still opens the list.
+* **Active sessions:** Only the active and total session counts, as `2 / 4`, to the left of the notch: active in white, the rest muted. No activity dot or animation, since the count already appears only while a session is active.
 
 ### Expanded State (Inset Session List)
 * **Flat Inset List:** No nested card-inside-card boxes, no dashed dividers, no heavy borders.
 * **One Exchange Per Card:**
   * Header line: Agent icon/badge + project/workspace name + model label (muted) + phase chip (solid high-contrast chip when active; borderless muted chip when resting).
   * Body: Compact single-line user prompt + compact Markdown reply summary (plain-text links so clicks always route to `FocusRouter`).
-  * Resting rows render in `.secondary` hierarchy (including muted Markdown code blocks/tables) and brighten smoothly to `.primary` on hover.
+  * Resting rows render in `.secondary` hierarchy (including muted Markdown code blocks/tables) and brighten smoothly to white on hover.
 
 ---
 
