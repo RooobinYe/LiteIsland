@@ -53,6 +53,9 @@ Every provider must enforce these exact invariants:
 * **Pi (`PiProvider`)**
   * Install as a self-contained directory `~/.pi/agent/extensions/pi-liteisland/index.ts`.
   * Forward structured lifecycle events including the active model ID directly over LiteIsland's local socket.
+  * Never slow down, block, or break Pi: the extension only listens, and drops what it cannot deliver.
+  * Keep the session `.thinking` across automatic retries and compaction, until Pi will not go on by itself.
+  * Leave out subagents, whether they run as processes or within the main session's process.
 
 ---
 

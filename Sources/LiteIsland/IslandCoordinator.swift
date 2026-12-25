@@ -35,7 +35,8 @@ final class IslandCoordinator {
     func start(replaying fixture: URL?) {
         showIsland()
         let providers: [any SessionProvider] = fixture == nil
-            ? [ClaudeProvider(), AntigravityProvider()] : AgentKind.allCases.map(FixtureProvider.init)
+            ? [ClaudeProvider(), CodexProvider(), AntigravityProvider(), PiProvider()]
+            : AgentKind.allCases.map(FixtureProvider.init)
         if fixture == nil { connections.refresh() }
         Task {
             await connect(providers)

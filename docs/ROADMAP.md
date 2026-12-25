@@ -126,7 +126,17 @@ The **Known inputs** below were learned from `CodeIsland` and from inspecting li
 - Fixture tests covering normal turn, long reasoning, Stop-with-background-tasks, and unknown/drifted events.
 
 ### M5.2 — `CodexProvider`
-- Known inputs: `codex://threads/<session_id>` opens the exact Desktop thread, so no extra variable is needed. Codex runs new hooks only after the user reviews them in `/hooks`, so Connect must say so. `Interrupt` and `SessionEnd` hook timeouts are capped at 3 s.
+- Confirmed inputs (Codex CLI 0.177.4 and Codex Desktop's engine 0.180.0-alpha.5.1; fixtures recorded from both):
+  - Codex runs new hooks only after the user reviews them, in `/hooks` or in Codex Desktop's settings, so Connect says so. It remembers the review by the hook's position in `~/.codex/hooks.json` and its exact definition. LiteIsland's hooks therefore go last, keep their place, and call the bridge at a fixed path, so that updates need no new review.
+  - `Interrupt` and `SessionEnd` hook timeouts are capped at 3 s.
+  - Opening or resuming a conversation fires nothing before the first prompt, and a resumed one keeps its `session_id`.
+  - A failed turn has no `Stop`, only a `PostModelRequest` with `status: "failed"` for each attempt. The card shows the error once Codex has not tried again for 10 s.
+  - Neither approving nor declining fires an event. The next `PreModelRequest` ends `.waiting`, after the approved tool has finished.
+  - `PermissionRequest` also fires when a model decides instead of the user. Only the transcript names the reviewer: `turn_context` for its own turn, whereas `thread_settings_applied` is meant for later ones. Until that is read, the card shows `.waiting`.
+  - `guardian` threads run no hooks. `/review` does, in a thread of its own that never reports its end, so it shows no activity.
+  - The CLI runs the sessions of all terminals in one background server, whose hooks do not name the terminal. The provider takes the one that received a keystroke around the time of the prompt, and prefers the known one if there are several. The server completes a turn even if its terminal is closed.
+  - Only the default `~/.codex` is supported, not another `CODEX_HOME`.
+- Known input, still to be tried live: `codex://threads/<session_id>` opens the exact Desktop thread, so no extra variable is needed.
 - Pure hook ownership for both Codex CLI and Codex Desktop (**zero discovery polling**).
 - Enforce one card per Codex Desktop conversation; filter out `guardian` auto-review threads.
 - Hook installer without writing deprecated `features.hooks` into `config.toml` + clean uninstaller.
@@ -149,7 +159,15 @@ The **Known inputs** below were learned from `CodeIsland` and from inspecting li
 - Fixture tests covering every edge case above plus schema drift.
 
 ### M5.4 — `PiProvider`
-- Known inputs: the extension runs inside the Pi process and bypasses the bridge, so it fills in `context` itself: `process.pid`, `process.cwd()`, terminal variables from `process.env`, and the TTY looked up once at startup.
+- Confirmed inputs (Pi 1.11.0; fixtures recorded from it with a local mock model):
+  - The extension runs inside the Pi process and bypasses the bridge, so it fills in `context` itself: `process.pid`, `process.cwd()`, terminal variables from `process.env`, and the TTY looked up once with the first event.
+  - `agent_end` also fires before every automatic retry and before compaction. Only `agent_settled` means that Pi will not go on by itself.
+  - Escape during the countdown to a retry is reported as `aborted: false`. The extension recognizes it by the failed attempt that Pi has already set aside for the retry.
+  - Permission requests and questions come from other extensions, whose dialogs fire `ui_prompt_start` and `ui_prompt_end`. Pi itself never asks. While the agent waits for the answer, it reports nothing else, not even with parallel tools or queued messages. Only an extension that does not wait for its own dialog lets it go on.
+  - `/new`, `/resume`, `/fork`, and `/clone` end the session with `session_shutdown` and load the extension anew for the next one. `/reload` does the same, but keeps the session. It is also how open sessions pick up the extension.
+  - Subagents run as further processes or as sessions within the same process. The extension marks its process through an environment variable, and stays silent in whatever inherits the mark, unless it has a terminal interface of its own.
+  - A main session that waits for background subagents counts as settled. Its card rests until their result starts the next turn.
+- The extension is a string in the source, so it needs no resource bundle. Its tests run it in Node, and are skipped without it. `LITEISLAND_SOCKET` makes it use another socket.
 - Self-contained extension installer writing `~/.pi/agent/extensions/pi-liteisland/index.ts` (and clean uninstaller removing the folder).
 - Direct structured lifecycle events + model ID over `ipc.sock`.
 - Fixture tests covering turn lifecycle, model updates, terminal jump routing, and schema drift.

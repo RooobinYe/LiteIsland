@@ -10,10 +10,8 @@ struct AgentIcon: View {
         uniqueKeysWithValues: AgentKind.allCases.compactMap { agent in
             if let image = agent.logoImage { return NSImage(data: image).map { (agent, $0) } }
             guard let logo = agent.logo else { return nil }
-            let svg = """
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">\
-            <path fill="\(logo.color)" d="\(logo.path)"/></svg>
-            """
+            let paths = ([logo] + logo.others).map { #"<path fill="\#($0.color)" d="\#($0.path)"/>"# }.joined()
+            let svg = #"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">\#(paths)</svg>"#
             return NSImage(data: Data(svg.utf8)).map { (agent, $0) }
         }
     )
