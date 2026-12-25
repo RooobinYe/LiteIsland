@@ -55,6 +55,9 @@ struct PiSession {
         switch event.hook {
         case .start:
             resume()
+            // The answer may have been lost. A message proves less, because it may also come from an
+            // agent that goes on working beside an open question.
+            isWaiting = false
         case .message:
             resume()
             if event.role == .user {

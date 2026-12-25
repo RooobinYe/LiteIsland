@@ -11,8 +11,10 @@ struct PiProviderTests {
         await provider.snapshots().first(where: matches)
     }
 
-    private func send(_ hook: PiHook, _ fields: [String: Any] = [:], pid: Int32? = nil, to provider: PiProvider) async {
-        await provider.ingest(piEnvelope(hook.rawValue, fields, context: HookContext(hostPID: pid)))
+    private func send(
+        _ hook: PiHook, _ fields: [String: Any] = [:], pid: Int32? = nil, at seconds: TimeInterval = 0, to provider: PiProvider
+    ) async {
+        await provider.ingest(piEnvelope(hook.rawValue, fields, context: HookContext(hostPID: pid), at: seconds))
     }
 
     private func sleeper() throws -> Process {
@@ -80,6 +82,57 @@ struct PiProviderTests {
         #expect(await first(provider) { $0.map(\.id) == ["pi-b"] } != nil)
         kill(process.processIdentifier, SIGKILL)
         #expect(await first(provider, where: \.isEmpty) != nil)
+    }
+
+    /// The IDs of all cards after every change, up to the card of a last session without a process.
+    private func history(of provider: PiProvider) async -> [[String]] {
+        await send(.start, ["session_id": "last"], to: provider)
+        var history: [[String]] = []
+        for await cards in await provider.snapshots() {
+            history.append(cards.map(\.id))
+            if history.last?.contains("pi-last") == true { break }
+        }
+        return history
+    }
+
+    @Test("a process has a single card, even if the end of its previous session was lost", arguments: [
+        (PiHook.start, [["pi-a"], ["pi-b"], ["pi-b", "pi-last"]]),
+        (.modelChange, [["pi-a"], [], ["pi-last"]]),
+        (.shutdown, [["pi-a"], [], ["pi-last"]]),
+    ])
+    func lostShutdown(first hook: PiHook, expected: [[String]]) async {
+        let provider = PiProvider()
+        await send(.start, ["session_id": "a"], pid: getpid(), to: provider)
+        await send(hook, ["session_id": "b"], pid: getpid(), at: 1, to: provider)
+        #expect(await history(of: provider) == expected)
+    }
+
+    @Test("late events of the previous session change nothing", arguments: [PiHook.start, .modelChange])
+    func lateEvents(first hook: PiHook) async {
+        let provider = PiProvider()
+        await send(hook, ["session_id": "b"], pid: getpid(), at: 2, to: provider)
+        await send(.settled, ["session_id": "a", "reason": "stop"], pid: getpid(), at: 1, to: provider)
+        await send(.shutdown, ["session_id": "a"], pid: getpid(), at: 1, to: provider)
+        #expect(await history(of: provider) == (hook == .start ? [["pi-b"], ["pi-b", "pi-last"]] : [["pi-last"]]))
+    }
+
+    @Test("a process can return to its previous session")
+    func returnToSession() async {
+        let provider = PiProvider()
+        for (seconds, id) in ["a", "b", "a"].enumerated() {
+            await send(.start, ["session_id": id], pid: getpid(), at: TimeInterval(seconds), to: provider)
+        }
+        #expect(await history(of: provider) == [["pi-a"], ["pi-b"], ["pi-a"], ["pi-a", "pi-last"]])
+    }
+
+    @Test("sessions of other or unknown processes are left alone")
+    func otherProcesses() async {
+        let provider = PiProvider()
+        await send(.start, ["session_id": "a"], to: provider)
+        await send(.start, ["session_id": "b"], to: provider)
+        await send(.start, ["session_id": "c"], pid: getppid(), to: provider)
+        await send(.start, ["session_id": "d"], pid: getpid(), to: provider)
+        #expect(await history(of: provider).last == ["pi-a", "pi-b", "pi-c", "pi-d", "pi-last"])
     }
 
     @Test("a turn that stays silent for too long ends, but a question stays open")

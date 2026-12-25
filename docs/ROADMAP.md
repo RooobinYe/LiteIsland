@@ -148,7 +148,7 @@ The **Known inputs** below were learned from `CodeIsland` and from inspecting li
   - The extension runs inside the Pi process and bypasses the bridge, so it fills in `context` itself: `process.pid`, `process.cwd()`, terminal variables from `process.env`, and the TTY looked up once with the first event.
   - `agent_end` also fires before every automatic retry and before compaction. Only `agent_settled` means that Pi will not go on by itself.
   - Escape during the countdown to a retry is reported as `aborted: false`. The extension recognizes it by the failed attempt that Pi has already set aside for the retry.
-  - Permission requests and questions come from other extensions, whose dialogs fire `ui_prompt_start` and `ui_prompt_end`. Pi itself never asks.
+  - Permission requests and questions come from other extensions, whose dialogs fire `ui_prompt_start` and `ui_prompt_end`. Pi itself never asks. While the agent waits for the answer, it reports nothing else, not even with parallel tools or queued messages. Only an extension that does not wait for its own dialog lets it go on.
   - `/new`, `/resume`, `/fork`, and `/clone` end the session with `session_shutdown` and load the extension anew for the next one. `/reload` does the same, but keeps the session. It is also how open sessions pick up the extension.
   - Subagents run as further processes or as sessions within the same process. The extension marks its process through an environment variable, and stays silent in whatever inherits the mark, unless it has a terminal interface of its own.
   - A main session that waits for background subagents counts as settled. Its card rests until their result starts the next turn.

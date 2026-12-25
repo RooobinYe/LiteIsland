@@ -134,6 +134,16 @@ struct PiSessionTests {
         #expect(session.card.finishedAt == Date(timeIntervalSince1970: 2))
     }
 
+    @Test("a question whose answer was lost ends with the next turn, but not with a message")
+    func lostAnswer() throws {
+        var session = try #require(PiSession(startingWith: event(.question)))
+        session.apply(try event(.message, ["role": "user", "prompt": "Hi"]))
+        session.apply(try event(.message, ["role": "assistant", "reply": "Hello"]))
+        #expect(session.card.phase == .waiting)
+        session.apply(try event(.start))
+        #expect(session.card.phase == .thinking)
+    }
+
     @Test("a prompt without text does not keep the previous exchange")
     func imageOnly() throws {
         var session = try #require(PiSession(startingWith: event(.message, ["role": "user", "prompt": "Hi", "reply": "Hello"])))

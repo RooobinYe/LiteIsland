@@ -12,6 +12,8 @@ public actor PiProvider: SessionProvider {
     private let silenceLimit: Duration
 
     private var sessions: [String: PiSession] = [:]
+    /// The session that each process has turned to, and the time of its latest event.
+    private var latestEvents: [Int32: (sessionID: String, date: Date)] = [:]
     private var exitWatchers: [Int32: ProcessExitWatcher] = [:]
     private var silenceTimers: [String: Task<Void, Never>] = [:]
     private var lastCards: [SessionCard] = []
@@ -35,19 +37,27 @@ public actor PiProvider: SessionProvider {
     public func ingest(_ envelope: RawHookEnvelope) {
         guard let event = PiEvent(envelope, reportDrift: { report($0, in: envelope) }) else { return }
         let id = event.sessionID
+        if let pid = event.hostPID {
+            // Every session has a connection of its own, so the last events of the previous one may
+            // come in late.
+            if let latest = latestEvents[pid], latest.sessionID != id, event.date < latest.date { return }
+            latestEvents[pid] = (id, event.date)
+            // The end of the previous session may have been lost.
+            for other in sessions.values where other.hostPID == pid && other.id != id { remove(other.id) }
+        }
         if event.hook == .shutdown {
             // The same conversation may be open in another process by now.
-            guard let session = sessions[id], event.hostPID == nil || event.hostPID == session.hostPID else { return }
-            remove(id)
+            if let session = sessions[id], event.hostPID == nil || event.hostPID == session.hostPID { remove(id) }
         } else {
             if sessions[id] == nil {
                 sessions[id] = PiSession(startingWith: event)
             } else {
                 sessions[id]?.apply(event)
             }
-            guard let session = sessions[id] else { return }
-            watchProcess(of: session)
-            restartSilenceTimer(for: session)
+            if let session = sessions[id] {
+                watchProcess(of: session)
+                restartSilenceTimer(for: session)
+            }
         }
         publish()
     }
@@ -88,6 +98,7 @@ public actor PiProvider: SessionProvider {
 
     private func processExited(_ pid: Int32) {
         exitWatchers[pid] = nil
+        latestEvents[pid] = nil
         for session in sessions.values where session.hostPID == pid { remove(session.id) }
         publish()
     }
