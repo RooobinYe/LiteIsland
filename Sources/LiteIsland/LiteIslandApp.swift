@@ -6,8 +6,10 @@ struct LiteIslandApp: App {
     @NSApplicationDelegateAdaptor private var delegate: AppDelegate
 
     var body: some Scene {
-        MenuBarExtra("LiteIsland", systemImage: "sparkle") {
+        MenuBarExtra {
             MenuContent(coordinator: delegate.coordinator)
+        } label: {
+            Image(nsImage: .menuBarIcon)
         }
     }
 }

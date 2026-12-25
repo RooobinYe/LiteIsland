@@ -90,7 +90,7 @@ Inspired by OpenAI **Skydive** on macOS, LiteIsland replaces a traditional multi
 
 ## 4. Menu Bar Surface
 
-After onboarding, LiteIsland lives quietly as a monochrome template menu bar icon with a minimal native menu:
+After onboarding, LiteIsland lives quietly as a monochrome template menu bar icon with a minimal native menu. The icon shows the petals of the app icon as solid shapes with their overlaps cut out, 18 pt in size:
 * **Setup & Status…** (reopens the Setup panel at the permissions)
 * **Launch at Login** (toggle via `SMAppService.mainApp`; opens Login Items in System Settings if the user has turned it off there)
 * **Capture 30s of Live Events** (writes a redacted file and reveals it in Finder)
