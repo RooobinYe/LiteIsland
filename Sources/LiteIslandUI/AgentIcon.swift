@@ -1,13 +1,14 @@
 import LiteIslandCore
 import SwiftUI
 
-/// The agent's logo in its own color, or a symbol in the surrounding style standing in for it.
+/// The agent's logo in its own colors, or a symbol in the surrounding style standing in for it.
 struct AgentIcon: View {
     let agent: AgentKind
     let size: CGFloat
 
     private static let logos: [AgentKind: NSImage] = Dictionary(
         uniqueKeysWithValues: AgentKind.allCases.compactMap { agent in
+            if let image = agent.logoImage { return NSImage(data: image).map { (agent, $0) } }
             guard let logo = agent.logo else { return nil }
             let svg = """
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">\
