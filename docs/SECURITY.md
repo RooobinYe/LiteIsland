@@ -1,0 +1,77 @@
+# Security & Threat Model — LiteIsland
+
+This document defines what LiteIsland actually protects against—and just as importantly, what is **out of scope**—so contributors and AI coding agents make proportionate, practical security decisions without inventing unnecessary friction or overlooking real hazards.
+
+---
+
+## 1. Operational Context
+
+* **Deployment model:** Single-user, local-only macOS desktop utility running strictly under the current user's UID.
+* **Network surface:** **Zero.** LiteIsland opens no TCP/UDP listeners and makes no outbound network requests.
+* **Privilege level:** Standard unprivileged user process. Never requests root, `sudo`, or privileged helper daemons (`SMJobBless`).
+* **Execution boundary:** Display-only + window focus routing. LiteIsland never executes agent tool calls, never approves permissions on the user's behalf, and never opens arbitrary URLs from transcript content.
+
+---
+
+## 2. Assets & Real Threats (What We DO Care About)
+
+### Asset A — User's Agent Configurations (`~/.claude/`, `~/.codex/`, `~/.antigravity/`, `~/.pi/`)
+* **Threat:** A buggy installer corrupting or truncating the user's existing JSON/TOML settings.
+* **Mitigation:**
+  * Prefer self-contained plugin/extension directories (`pi-liteisland/`, Claude plugin directory) over mutating shared user settings files.
+  * When editing a shared config file is unavoidable, use **atomic write-to-temp + rename**, preserve unknown keys/comments where possible, make installs strictly **idempotent**, and provide a clean **Uninstall** that removes only LiteIsland's entries.
+
+### Asset B — Agent Execution Reliability (Availability / DoS of User Workflow)
+* **Threat:** A hung socket, dead server, or slow bridge process freezing Claude/Codex/Antigravity hooks.
+* **Mitigation:**
+  * `liteisland-bridge` is strictly fire-and-forget with hard timeouts (`<= 50 ms` connect/write), bounded payload size (e.g., max `256 KB` per message), and **always exits `0`** on IPC failure.
+
+### Asset C — Local Command / AppleScript Injection via Untrusted Session Data
+* **Threat:** A repository path, branch name, terminal title, or prompt snippet containing quotes, backslashes, or shell metacharacters gets interpolated into AppleScript or shell commands when jumping to a window/tab.
+* **Mitigation:**
+  * **Never** invoke `/bin/sh -c` with interpolated dynamic strings. Use `Process` with explicit `executableURL` and `arguments` arrays.
+  * **Never** interpolate dynamic values (paths, window hints, tab IDs) into AppleScript source strings. Always pass dynamic values through `osascript` arguments:
+    ```swift
+    // Good: fixed script + argv
+    // osascript -e 'on run argv ... end run' -- <untrustedValue>
+    ```
+  * Run `osascript` out-of-process with a strict timeout (e.g., `<= 5 s`) off the main thread.
+
+### Asset D — Local IPC Boundary & Transcript Privacy
+* **Threat:** Placing sockets in world-writable `/tmp` invites symlink races or multi-user collisions; leaking prompt/reply contents into system logs (`os_log` / Console) persists sensitive code/secrets on disk.
+* **Mitigation:**
+  * Place the Unix domain socket inside a user-private `0700` directory:
+    `~/Library/Application Support/LiteIsland/run/ipc.sock` (socket mode `0600`).
+  * Keep conversation prompts/replies in memory only. Never log prompt/reply text to `Logger` (mark any diagnostic identifiers `.private` or omit body text).
+  * When the user explicitly clicks **Capture 30s Live Events**, write only to a clearly surfaced local diagnostics path and redact/strip freeform prompt bodies unless the user explicitly opts into full payload capture.
+  * Enforce bounded message framing (max line size `256 KB`) on the socket server so malformed input cannot exhaust memory.
+
+### Asset E — macOS Privacy Permissions (Least Privilege TCC)
+* **Allowed permissions:**
+  * **Accessibility (`AXIsProcessTrusted`)** — required for window/tab focus routing.
+  * **Automation (`com.apple.security.automation.apple-events`)** — required on demand to instruct terminal apps (e.g., Ghostty, Terminal, iTerm) to select a tab.
+* **Strictly Forbidden permissions:**
+  * **No Screen Recording** (never call APIs that trigger Screen Recording prompts, such as reading other apps' window names via `CGWindowListCopyWindowInfo` when avoidable).
+  * **No Full Disk Access**, **No Microphone**, **No Camera**, **No Contacts/Location**, **No Root elevation**.
+* **Signing hygiene:** Sign local development builds with a stable Apple Development or local self-signed identity so macOS Accessibility grants persist across rebuilds instead of requiring repeated re-authorization.
+
+---
+
+## 3. Explicit Non-Threats (Do NOT Over-Engineer For These)
+
+To keep the codebase lean and avoid paranoia-driven complexity:
+
+* **Compromised local user account / root attacker:** Out of scope. Any process running as the user's UID already has direct access to the user's terminals, source code, and agent configs. Do not add cryptographic MACs, OAuth tokens, or TLS on top of the `0700`-protected local Unix domain socket.
+* **Remote network attackers:** Out of scope. LiteIsland does not listen on any network interface and does not make network calls.
+* **Prompt injection inside rendered Markdown:** LiteIsland is strictly display-only. Markdown links are rendered as plain non-clickable text (clicks route only to `FocusRouter`), no HTML/JS WebView is used, and no commands are derived from assistant text. Standard SwiftUI `Text` / `AttributedString` rendering is sufficient.
+* **Multi-user / Enterprise MDM / Sandboxed App Store distribution:** Out of scope. LiteIsland is a personal, non-sandboxed direct-run macOS app (App Sandbox would break reading `~/.claude`, `~/.codex`, `~/.pi` and invoking hooks).
+
+---
+
+## 4. Security Review Checklist for PRs / Agent Edits
+
+1. Does any new code introduce a network listener or outbound HTTP call? → **Reject.**
+2. Does any new code trigger a Screen Recording or Full Disk Access prompt? → **Reject.**
+3. Are all `Process` and `osascript` calls free of string interpolation into scripts/shells? → **Required.**
+4. Does `liteisland-bridge` still exit `0` within `< 50 ms` if the app is closed or hung? → **Required.**
+5. Are all config installer edits idempotent, atomic, and cleanly reversible? → **Required.**

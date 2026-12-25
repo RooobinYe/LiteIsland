@@ -1,0 +1,80 @@
+# Product Specification — LiteIsland
+
+## 1. Mission
+
+**LiteIsland** is a personal, ultra-clean macOS notch companion for developers running multiple local AI coding agents in parallel.
+
+It does exactly two things well:
+
+1. **Ambient Visibility** — Shows what your active AI agents are doing right now (thinking, waiting, or finished) directly from the MacBook notch, displaying **one exchange per card** (last prompt + latest reply summary).
+2. **One-Click Return** — Clicking any card immediately brings focus to the exact desktop window or terminal tab (e.g., Ghostty tab, tmux pane, Codex Desktop thread, Antigravity window, Claude Desktop window).
+
+---
+
+## 2. Supported Agents (Deep Support Only)
+
+LiteIsland deliberately supports **only 4 agent ecosystems**, each treated as a first-class citizen with dedicated lifecycle logic and tests:
+
+| Agent | Surfaces Covered | Signal Source |
+| :--- | :--- | :--- |
+| **Claude** | Claude Code CLI + Claude Desktop (**Code tab only**) | Official Claude hooks (installed as a plugin, not mutating global `settings.json`) + read-only tail window |
+| **Codex** | Codex CLI + Codex Desktop | Official Codex hooks (hooks own lifecycle; zero discovery polling) + read-only tail window |
+| **Antigravity** | Antigravity IDE + `agy` CLI | Official Antigravity hooks + app bundle activation |
+| **Pi** | Pi Coding Agent | Native `pi-liteisland/` TypeScript extension over local Unix socket |
+
+### Per-Agent Behavioral Contracts (Hard-Won Edge Cases)
+
+Every provider must enforce these exact invariants:
+
+* **Claude (`ClaudeProvider`)**
+  * Install hooks as an isolated plugin bundle rather than editing `~/.claude/settings.json` directly.
+  * Treat both CLI and Claude Desktop Code tab uniformly via the hook stream.
+  * Ignore reopened historical sessions that emit startup hooks without new user/turn activity.
+  * Preserve `.thinking` across silent reasoning turns so they never prematurely flip to `.done`.
+  * Do not flip an idle session to `.thinking` during background context compaction.
+  * Preserve the active model label across new and restarted sessions.
+  * **Out of scope:** Claude Desktop Chat and Cowork (no official hooks). Revisit only if official hooks ship.
+
+* **Codex (`CodexProvider`)**
+  * Hooks strictly own session creation and lifecycle for both CLI and Desktop; never run background discovery polling that competes with hooks.
+  * Enforce one card per Codex Desktop conversation.
+  * Filter out internal auto-review (`guardian`) threads so they never appear as user sessions.
+  * Do not write deprecated `features.hooks` keys into `config.toml`.
+  * Route clicks to the exact Ghostty/terminal tab (CLI) or Codex Desktop thread/window.
+
+* **Antigravity (`AntigravityProvider`)**
+  * Do **not** register a `PreToolUse` hook (and clean up any legacy entries if migrating).
+  * Preserve `.thinking` across long reasoning stretches and turn transitions.
+  * Keep the session `.thinking` on `Stop` while background tasks/subagents are still running.
+  * Register and activate the Antigravity app bundle cleanly on click.
+
+* **Pi (`PiProvider`)**
+  * Install as a self-contained directory `~/.pi/agent/extensions/pi-liteisland/index.ts`.
+  * Forward structured lifecycle events including the active model ID directly over LiteIsland's local socket.
+
+---
+
+## 3. Explicit Non-Goals
+
+To prevent LiteIsland from ever regressing into a bloated multi-ten-thousand-line monolith, the following are **explicitly out of scope**:
+
+* No shallow integrations for 15+ other editors/agents (Cursor, Windsurf, Cline, Roo, Qoder, Trae, Grok, MiMo, etc.).
+* No Claude Desktop Chat / Cowork filesystem scraping.
+* No interactive tool-approval / permission-request modals inside the notch (display-only; approve in the agent itself).
+* No global keyboard shortcuts or floating completion toast popups.
+* No push notifications, usage quotas, plan limits, session recaps, follow-up reminders, or remote SSH installers.
+* No multi-language localization (`L10n`) — clean English (or single chosen UI language) only.
+* No heavy multi-tab Settings window — replaced by a lightweight Onboarding / Setup & Status panel + menu bar menu.
+
+---
+
+## 4. Core User Experience
+
+1. **Idle / Collapsed Notch**: Invisible or whisper-quiet monochrome count/indicator when sessions are active; stays out of the way of menu bar icons.
+2. **Zen-Style Expansion**: Push cursor firmly into the top screen edge above the notch to expand smoothly; moving away closes straight back into the notch.
+3. **One-Click Jump**: Clicking a card takes key focus before routing so **a single click** always jumps directly to the target window/tab. Links inside Markdown replies render as plain text so clicking anywhere on a card triggers the jump rather than opening a browser.
+4. **First-Run Setup (Skydive-Inspired)**: Minimal 3-step Liquid Glass walkthrough (Welcome → Accessibility permission with live auto-advance → 4-Agent one-click connect + "Send Test Card" verification). Accessible anytime later from the menu bar as the Setup & Status panel.
+5. **Diagnostics & Drift Recovery**: Menu bar exposes a lightweight debug submenu for:
+   * Viewing any detected **schema drift** warnings (unknown hook events/fields from updated agents).
+   * One-click **"Capture 30s Live Events"** to record a fresh `.jsonl` fixture whenever an upstream agent changes its payload format.
+   * Replaying recorded fixtures directly into the live notch or preview window.
