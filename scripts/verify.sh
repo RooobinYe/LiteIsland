@@ -22,12 +22,18 @@ if grep -rnE "CGPreflightScreenCaptureAccess|CGRequestScreenCaptureAccess|SCShar
   exit 1
 fi
 
+# AppleScript runs only through Command.appleScript, whose StaticString source cannot be interpolated.
+if grep -rnE "NSAppleScript|osascript" Sources/ | grep -v '^Sources/LiteIslandFocus/Command.swift:'; then
+  echo "ERROR: AppleScript must run through Command.appleScript in LiteIslandFocus"
+  exit 1
+fi
+
 # Only providers and the app's wiring may name a specific agent. The one exception is the
 # AgentKind declaration with its display metadata. `.pi` is matched only as a switch case,
 # because `Double.pi` is legitimate in UI code.
 AGENT_REFERENCES="$(grep -rsnE '\.(claude|codex|antigravity)\b|case \.pi\b' \
   Sources/LiteIslandCore Sources/LiteIslandTransport Sources/LiteIslandBridge \
-  Sources/LiteIslandChrome Sources/LiteIslandUI \
+  Sources/LiteIslandFocus Sources/LiteIslandChrome Sources/LiteIslandUI \
   | grep -v '^Sources/LiteIslandCore/SessionCard.swift:' || true)"
 if [ -n "$AGENT_REFERENCES" ]; then
   echo "ERROR: Agent-specific code outside LiteIslandProviders:"

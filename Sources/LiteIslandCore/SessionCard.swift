@@ -54,7 +54,10 @@ public struct SessionExchange: Codable, Sendable, Hashable {
 
 /// Deterministic jump target captured at hook/event time rather than guessed on click.
 public enum FocusTarget: Codable, Sendable, Hashable {
-    case desktopApp(bundleIdentifier: String, windowHint: String? = nil)
+    /// - Parameters:
+    ///   - windowHint: Text that the title of the right window contains.
+    ///   - deepLink: Opens the exact conversation, which makes a window hint unnecessary.
+    case desktopApp(bundleIdentifier: String, windowHint: String? = nil, deepLink: DeepLink? = nil)
     case terminal(TerminalRoute)
 }
 
@@ -65,22 +68,19 @@ public struct TerminalRoute: Codable, Sendable, Hashable {
     public var tty: String?
     public var tmuxPane: String?
     public var tmuxSocket: String?
-    public var ghosttySurfaceID: String?
 
     public init(
         program: String? = nil,
         bundleIdentifier: String? = nil,
         tty: String? = nil,
         tmuxPane: String? = nil,
-        tmuxSocket: String? = nil,
-        ghosttySurfaceID: String? = nil
+        tmuxSocket: String? = nil
     ) {
         self.program = program
         self.bundleIdentifier = bundleIdentifier
         self.tty = tty
         self.tmuxPane = tmuxPane
         self.tmuxSocket = tmuxSocket
-        self.ghosttySurfaceID = ghosttySurfaceID
     }
 }
 

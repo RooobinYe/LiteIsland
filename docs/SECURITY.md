@@ -35,6 +35,8 @@ This document defines what LiteIsland actually protects against—and just as im
     // Good: fixed script + argv
     // osascript -e 'on run argv ... end run' -- <untrustedValue>
     ```
+  * `Command.appleScript` takes its source as a `StaticString`, so interpolation does not compile. It is the only place that runs AppleScript.
+  * Deep links combine a compile-time prefix with an ID limited to letters, digits, `-`, and `_`, and are only ever opened in the target app itself.
   * Run `osascript` out-of-process with a strict timeout (e.g., `<= 5 s`) off the main thread.
 
 ### Asset D — Local IPC Boundary & Transcript Privacy

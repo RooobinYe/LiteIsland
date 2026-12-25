@@ -44,7 +44,7 @@ struct ContextCaptureTests {
         ))
         #expect(context.defaultFocusTarget == .terminal(TerminalRoute(
             program: "ghostty", bundleIdentifier: "com.mitchellh.ghostty",
-            tty: "/dev/ttys003", ghosttySurfaceID: "S1"
+            tty: "/dev/ttys003"
         )))
     }
 
