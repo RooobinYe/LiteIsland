@@ -3,7 +3,7 @@
 ## 1. Platform & Toolchain
 
 * **Minimum OS:** **macOS 26.0+** (Liquid Glass native APIs, concentric corner geometry, Swift 6 strict concurrency).
-* **Progressive macOS 27+ Enhancements:** Guard optional macOS 27 refinements (such as `@Environment(\.appearsActive)` for inactive window dimming) with `if #available(macOS 27, *)` while keeping macOS 26 as the baseline.
+* **Progressive macOS 27+ Enhancements:** Guard optional macOS 27 refinements (such as the System Settings guide for the 27.3 permission) with `if #available(macOS 27, *)` while keeping macOS 26 as the baseline.
 * **Language & Concurrency:** Swift 6 (`swift-tools-version: 6.2`), `Sendable` value types across module boundaries, Swift `actor` isolation for every provider and hub, `@MainActor @Observable` view state for UI.
 * **Coexistence with `CodeIsland`:**
   * Bundle ID: `com.rooobinye.liteisland`
@@ -144,7 +144,7 @@ LiteIsland/
 │   │   └── Pi/
 │   ├── LiteIslandChrome/       # NSPanel notch shell, geometry, multi-display, top-edge push (~600 LOC)
 │   ├── LiteIslandUI/           # Pure SwiftUI views: Notch views, Onboarding, Preview fixtures (~800 LOC)
-│   ├── LiteIsland/             # App entry point, MenuBarExtra, dependency wiring (~200 LOC)
+│   ├── LiteIsland/             # App entry point, MenuBarExtra, setup window & System Settings guide, wiring (~500 LOC)
 │   └── LiteIslandBridge/       # Ultra-thin CLI bridge executable (~250 LOC)
 ├── Fixtures/                   # demo.jsonl: display-only sessions for `LiteIsland --replay`
 └── Tests/
@@ -153,7 +153,7 @@ LiteIsland/
     ├── LiteIslandFocusTests/     # Command construction, routing order, fallbacks
     ├── LiteIslandChromeTests/    # Geometry, icon avoidance, edge push, collapse timing
     ├── LiteIslandUITests/        # Markdown, view model, PNG snapshots
-    ├── LiteIslandTests/          # Fixture replay
+    ├── LiteIslandTests/          # Fixture replay, System Settings guide
     └── LiteIslandProvidersTests/ # Pure deterministic event-sequence tests per agent
 ```
 

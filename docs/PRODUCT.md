@@ -74,8 +74,7 @@ To prevent LiteIsland from ever regressing into a bloated multi-ten-thousand-lin
 1. **Idle / Collapsed Notch**: Invisible or whisper-quiet monochrome count/indicator when sessions are active; stays out of the way of menu bar icons.
 2. **Zen-Style Expansion**: Push cursor firmly into the top screen edge above the notch to expand smoothly; moving away closes straight back into the notch.
 3. **One-Click Jump**: Clicking a card takes key focus before routing so **a single click** always jumps directly to the target window/tab. Links inside Markdown replies render as plain text so clicking anywhere on a card triggers the jump rather than opening a browser.
-4. **First-Run Setup (Skydive-Inspired)**: Minimal 3-step Liquid Glass walkthrough (Welcome → Accessibility permission with live auto-advance → 4-Agent one-click connect + "Send Test Card" verification). Accessible anytime later from the menu bar as the Setup & Status panel.
-5. **Diagnostics & Drift Recovery**: Menu bar exposes a lightweight debug submenu for:
-   * Viewing any detected **schema drift** warnings (unknown hook events/fields from updated agents).
+4. **First-Run Setup (Skydive-Inspired)**: Minimal 3-step Liquid Glass walkthrough (Welcome → Automation and System & App Protection Override, guided through System Settings with live auto-advance → 4-Agent one-click connect + "Send Test Card" verification). Accessible anytime later from the menu bar as the Setup & Status panel.
+5. **Diagnostics & Drift Recovery**: Menu bar exposes:
+   * Any detected **schema drift** warnings (unknown hook events/fields from updated agents).
    * One-click **"Capture 30s Live Events"** to record a fresh `.jsonl` fixture whenever an upstream agent changes its payload format.
-   * Replaying recorded fixtures directly into the live notch or preview window.

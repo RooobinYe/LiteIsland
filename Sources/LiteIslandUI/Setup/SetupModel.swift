@@ -1,0 +1,84 @@
+import LiteIslandCore
+import Observation
+
+public enum SetupStep: Int, CaseIterable, Sendable {
+    case welcome, permissions, agents
+}
+
+public enum SetupPermission: CaseIterable, Sendable {
+    /// Lets LiteIsland select a terminal tab.
+    case automation
+    /// Accessibility, under whichever name the running system uses.
+    case systemControl
+}
+
+public enum PermissionState: Hashable, Sendable {
+    case needed
+    /// Cannot be requested right now, for the given reason.
+    case blocked(String)
+    /// The user is busy with it in System Settings.
+    case inProgress
+    case granted
+}
+
+/// How an agent's hooks relate to LiteIsland, without saying anything about the agent itself.
+public enum AgentConnection: Hashable, Sendable {
+    /// LiteIsland has no provider for the agent yet.
+    case unavailable
+    case notDetected
+    /// - Parameter path: What connecting writes to.
+    case ready(path: String)
+    case connected(path: String)
+}
+
+/// View state of the Setup & Status window.
+@MainActor @Observable
+public final class SetupModel {
+    public var step: SetupStep
+    /// What System Settings calls each permission.
+    private let names: [SetupPermission: String]
+    public var permissions: [SetupPermission: PermissionState]
+    public var agents: [AgentKind: AgentConnection]
+
+    public init(
+        step: SetupStep = .welcome,
+        names: [SetupPermission: String],
+        permissions: [SetupPermission: PermissionState] = [:],
+        agents: [AgentKind: AgentConnection] = [:]
+    ) {
+        self.step = step
+        self.names = names
+        self.permissions = permissions
+        self.agents = agents
+    }
+
+    public func name(of permission: SetupPermission) -> String { names[permission] ?? "" }
+
+    public func state(of permission: SetupPermission) -> PermissionState {
+        permissions[permission] ?? .needed
+    }
+
+    public var isFullyPermitted: Bool {
+        SetupPermission.allCases.allSatisfy { state(of: $0) == .granted }
+    }
+}
+
+/// What the setup window asks the app to do.
+public struct SetupActions {
+    var allow: (SetupPermission) -> Void
+    var setConnected: (AgentKind, Bool) -> Void
+    var sendTestCard: () -> Void
+    var finish: () -> Void
+
+    public init(
+        allow: @escaping (SetupPermission) -> Void,
+        setConnected: @escaping (AgentKind, Bool) -> Void,
+        sendTestCard: @escaping () -> Void,
+        finish: @escaping () -> Void
+    ) {
+        self.allow = allow
+        self.setConnected = setConnected
+        self.sendTestCard = sendTestCard
+        self.finish = finish
+    }
+}

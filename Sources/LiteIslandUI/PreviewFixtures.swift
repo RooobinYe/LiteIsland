@@ -81,6 +81,38 @@ enum PreviewFixtures {
         ),
     ]
 
+    /// Every setup step, with each state that a permission and an agent can be in.
+    @MainActor static var setups: [String: SetupModel] {
+        let names: [SetupPermission: String] = [
+            .automation: "Automation", .systemControl: "System & App Protection Override",
+        ]
+        let path = "~/.example/extensions/liteisland"
+        let states: [AgentConnection] = [.connected(path: path), .ready(path: path), .notDetected, .unavailable]
+        func model(_ step: SetupStep, _ permissions: [SetupPermission: PermissionState] = [:]) -> SetupModel {
+            SetupModel(
+                step: step, names: names, permissions: permissions,
+                agents: Dictionary(uniqueKeysWithValues: zip(AgentKind.allCases, states))
+            )
+        }
+        return [
+            "1-welcome": model(.welcome),
+            "2-permissions": model(.permissions),
+            "2-permissions-in-progress": model(.permissions, [.automation: .granted, .systemControl: .inProgress]),
+            "2-permissions-blocked": model(.permissions, [
+                .automation: .blocked("Open Ghostty first, so that macOS can ask."),
+            ]),
+            "2-permissions-granted": model(.permissions, [.automation: .granted, .systemControl: .granted]),
+            "3-agents": model(.agents),
+            "3-agents-unavailable": SetupModel(step: .agents, names: names),
+        ]
+    }
+
+    static let guide = PermissionGuide(title: "System & App Protection Override", steps: [
+        .init("Click **+** below the app list"),
+        .init("Drag **LiteIsland** into the file list", offersApp: true),
+        .init("Read and click **OK** for each warning, then click **Allow System & App Protection Override**"),
+    ], current: 1)
+
     private static func card(
         _ index: Int,
         _ title: String,
@@ -126,3 +158,8 @@ private struct IslandPreview: View {
 #Preview("Multiple agents") { IslandPreview(PreviewFixtures.mixed) }
 #Preview("Long Markdown") { IslandPreview(PreviewFixtures.longMarkdown) }
 #Preview("Error") { IslandPreview(PreviewFixtures.error) }
+#Preview("Setup") { SetupView(model: SetupModel(names: [:]), actions: .none) }
+
+extension SetupActions {
+    @MainActor static let none = SetupActions(allow: { _ in }, setConnected: { _, _ in }, sendTestCard: {}, finish: {})
+}

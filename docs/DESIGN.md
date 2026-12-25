@@ -7,8 +7,8 @@ LiteIsland follows **macOS 26+ Human Interface Guidelines (HIG)** with zero cust
 * **Native Materials First:** Embrace **Liquid Glass** (`glassEffect`, `GlassEffectContainer`) on floating surfaces (Onboarding / Setup panel, controls) and true **Dark Aqua** seamlessly merging into the physical hardware notch for the island shell itself.
 * **Semantic Hierarchy:** Use Apple semantic foregrounds (`.primary`, `.secondary`, `.tertiary`) and system fills instead of hardcoded `Color.white.opacity(...)` magic values. Exception: prominent content on the black island is `Color.white`, because Dark Aqua's `.primary` is only about 85% white and looks gray there.
 * **Strict Concentric Geometry:** Every nested container obeys `innerRadius = outerRadius - padding` (using macOS 26 `ConcentricRectangle` where appropriate, or explicit geometric constants such as `22 pt` outer shell, `8 pt` inset, `14 pt` row highlight).
-* **Chromatic Restraint:** Default to calm, neutral monochrome states. Reserve color strictly for high-signal states (e.g., error/attention edge accent or permission ready checkmark) so the notch never competes with the user's editor.
-* **macOS 27 Polish:** Where running on macOS 27+, respect `@Environment(\.appearsActive)` on standard floating windows (like Setup & Status) so inactive windows dim naturally.
+* **Chromatic Restraint:** Default to calm, neutral monochrome states. Reserve color strictly for high-signal states (e.g., error/attention edge accent or the current step of a guide) so the notch never competes with the user's editor.
+* **Inactive Windows:** Standard windows (like Setup & Status) sit on a system window material, which dims them naturally while inactive.
 
 ---
 
@@ -50,20 +50,22 @@ Inspired by OpenAI **Skydive** on macOS, LiteIsland replaces a traditional multi
 ### Visual Principles
 * Frameless/minimal-chrome centered floating window using Liquid Glass / native vibrancy, generous whitespace, crisp SF Pro typography, and fluid step transitions.
 * **Zero prompt-bombing:** Never trigger macOS system permission dialogs automatically on app launch. Always explain *why* in one plain sentence before opening System Settings.
-* **Live Reactivity:** Background-poll permission state (`AXIsProcessTrusted()`) while Step 2 is visible—the moment the user flips the toggle in System Settings, the UI turns green (`✓`) and advances smoothly without a "Refresh" button.
+* **Live Reactivity:** Permissions are polled while Step 2 is visible. The moment one is granted, its card shows **Done ✓** in the regular text color and the window returns to the front. Once both are granted, it advances by itself.
 
 ### The 3 Steps
 
 1. **Step 1 — Welcome**
-   * Miniature interactive notch graphic illustrating collapsed → expanded motion.
-   * One-line summary: *"Monitor Claude, Codex, Antigravity, and Pi from your notch—click any card to jump straight back."*
+   * Miniature open island at the top of the window, over a wallpaper gradient.
+   * One-line summary: *"Monitor Claude, Codex, Antigravity, and Pi from your notch. Click any card to jump straight back."*
    * Primary action: **Get Started**.
 
-2. **Step 2 — System Permission (Accessibility)**
-   * Single clean card explaining why **Accessibility** is needed (*"Lets LiteIsland focus the exact terminal tab or app window when you click a card."*).
-   * Subtle miniature toggle visual + **Open Accessibility Settings** button (deep-links to `x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility`).
-   * Quiet footnote noting that macOS may ask once for **Automation** permission the first time you jump to a terminal app (like Ghostty)—and explicitly reassuring the user that **Screen Recording is never requested**.
-   * Auto-advances once granted (with a subtle "Skip for now" escape hatch).
+2. **Step 2 — Permissions**
+   * Two cards, each with one plain sentence and an **Allow** button: **Automation** selects the exact terminal tab, **System & App Protection Override** picks the right window of a desktop app. All text is English, like the rest of the app, even where System Settings is not.
+   * **Allow** opens the matching page of System Settings and turns the card into a dashed *Complete in System Settings* slot.
+   * A **guide** attaches to the System Settings window (right side, or left where the display ends). It hangs on that window as if by a spring, slightly overshooting when the window stops or a dialog needs more room (rigid with Reduce Motion). It lists the steps, highlights the current one, and follows the dialogs that open. macOS lists LiteIsland under *Recently Requested* for a while after its launch, so the guide points there first. Only once the user opens the file chooser instead does it offer LiteIsland's icon to drag into it. It shows only while System Settings is in front; its back button gives up and returns to setup.
+   * Automation can only be granted after macOS has asked, so its **Allow** also triggers that prompt. This needs the terminal to be running; until then the card says so.
+   * Before macOS 27.3 the second permission is a plain switch, so System Settings opens without a guide.
+   * Footnote: **Screen Recording is never requested**, and without these permissions a click still brings the right app to the front. **Skip for Now** is always available.
 
 3. **Step 3 — Connect Your 4 Agents & Try It Live**
    * Auto-detects installed tools on disk and renders 4 clean inset rows:
@@ -71,16 +73,15 @@ Inspired by OpenAI **Skydive** on macOS, LiteIsland replaces a traditional multi
      * **Codex** (CLI & Desktop)
      * **Antigravity**
      * **Pi**
-   * Each row shows live status (`Not Detected` / `Ready to Connect` / `Connected`), a one-click **Connect / Disconnect** control, and a disclosure indicator showing the exact config/plugin path LiteIsland touches.
-   * Footer includes a **Send Test Card** button that pushes a realistic mock card into the real notch immediately, letting the user push the top edge and verify the feel before clicking **Done**.
+   * Each row shows its live status, a one-click **Connect / Disconnect** control, and the exact config/plugin path LiteIsland touches.
+   * Footer includes a **Send Test Card** button that puts a card into the real notch immediately, letting the user push the top edge and verify the feel before clicking **Done**. Clicking the card returns to setup.
 
 ---
 
 ## 4. Menu Bar Surface
 
 After onboarding, LiteIsland lives quietly as a monochrome template menu bar icon with a minimal native menu:
-* Active session summary (disabled header line)
-* **Setup & Status…** (reopens the Setup panel)
+* **Setup & Status…** (reopens the Setup panel at the permissions)
 * **Launch at Login** (toggle via `SMAppService.mainApp`)
-* **Diagnostics** submenu (Schema drift status, Capture 30s Live Events, Replay Fixture…)
+* **Capture 30s of Live Events** (writes a redacted file and reveals it in Finder)
 * **Quit LiteIsland**
