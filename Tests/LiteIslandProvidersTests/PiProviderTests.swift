@@ -5,24 +5,10 @@ import Testing
 
 @Suite("Pi provider", .timeLimit(.minutes(1)))
 struct PiProviderTests {
-    private func first(
-        _ provider: PiProvider, where matches: @Sendable ([SessionCard]) -> Bool
-    ) async -> [SessionCard]? {
-        await provider.snapshots().first(where: matches)
-    }
-
     private func send(
         _ hook: PiHook, _ fields: [String: Any] = [:], pid: Int32? = nil, at seconds: TimeInterval = 0, to provider: PiProvider
     ) async {
         await provider.ingest(piEnvelope(hook.rawValue, fields, context: HookContext(hostPID: pid), at: seconds))
-    }
-
-    private func sleeper() throws -> Process {
-        let process = Process()
-        process.executableURL = URL(filePath: "/bin/sleep")
-        process.arguments = ["60"]
-        try process.run()
-        return process
     }
 
     @Test("a conversation without any activity gets no card")
@@ -33,7 +19,7 @@ struct PiProviderTests {
         await send(.settled, ["aborted": true], to: provider)
         await send(.shutdown, to: provider)
         await send(.start, ["session_id": "other"], to: provider)
-        #expect(await first(provider) { _ in true }?.map(\.id) == ["pi-other"])
+        #expect(await provider.firstCards { _ in true }?.map(\.id) == ["pi-other"])
     }
 
     @Test("a killed process takes its card along, even if it had already exited")
@@ -42,14 +28,14 @@ struct PiProviderTests {
         defer { process.terminate() }
         let provider = PiProvider()
         await send(.start, pid: process.processIdentifier, to: provider)
-        #expect(await first(provider) { !$0.isEmpty } != nil)
+        #expect(await provider.firstCards { !$0.isEmpty } != nil)
         kill(process.processIdentifier, SIGKILL)
-        #expect(await first(provider, where: \.isEmpty) != nil)
+        #expect(await provider.firstCards(where: \.isEmpty) != nil)
         process.waitUntilExit()
 
         let late = PiProvider()
         await send(.start, pid: process.processIdentifier, to: late)
-        #expect(await first(late, where: \.isEmpty) != nil)
+        #expect(await late.firstCards(where: \.isEmpty) != nil)
     }
 
     @Test("the end of an old process does not remove a conversation that is open in a new one")
@@ -79,9 +65,9 @@ struct PiProviderTests {
         await send(.start, ["session_id": "a"], pid: process.processIdentifier, to: provider)
         await send(.shutdown, ["session_id": "a"], pid: process.processIdentifier, to: provider)
         await send(.start, ["session_id": "b"], pid: process.processIdentifier, to: provider)
-        #expect(await first(provider) { $0.map(\.id) == ["pi-b"] } != nil)
+        #expect(await provider.firstCards { $0.map(\.id) == ["pi-b"] } != nil)
         kill(process.processIdentifier, SIGKILL)
-        #expect(await first(provider, where: \.isEmpty) != nil)
+        #expect(await provider.firstCards(where: \.isEmpty) != nil)
     }
 
     /// The IDs of all cards after every change, up to the card of a last session without a process.
@@ -140,7 +126,7 @@ struct PiProviderTests {
         let provider = PiProvider(silenceLimit: .milliseconds(50))
         await send(.question, ["session_id": "asking"], to: provider)
         await send(.start, ["session_id": "silent"], to: provider)
-        let cards = await first(provider) { $0.contains { $0.phase == .done } }
+        let cards = await provider.firstCards { $0.contains { $0.phase == .done } }
         #expect(cards?.map(\.phase) == [.waiting, .done])
     }
 
@@ -165,6 +151,6 @@ struct PiProviderTests {
             "message_end: Missing or unknown role", "message_end: Missing model",
             "agent_settled: Missing aborted", "agent_settled: Missing or unknown reason",
         ])
-        #expect(await first(provider) { $0.first?.phase == .done } != nil)
+        #expect(await provider.firstCards { $0.first?.phase == .done } != nil)
     }
 }

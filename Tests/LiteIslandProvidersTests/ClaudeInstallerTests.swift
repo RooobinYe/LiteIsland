@@ -32,23 +32,13 @@ final class ClaudeInstallerTests {
     }
 
     private func run(_ command: String) throws -> (status: Int32, output: String) {
-        let process = Process(), output = Pipe()
-        process.executableURL = URL(filePath: "/bin/sh")
-        process.arguments = ["-c", command]
-        process.environment = ["CLAUDE_PLUGIN_ROOT": plugin.path(percentEncoded: false)]
-        process.standardOutput = output
-        process.standardError = output
-        try process.run()
-        let data = try output.fileHandleForReading.readToEnd() ?? Data()
-        process.waitUntilExit()
-        return (process.terminationStatus, String(decoding: data, as: UTF8.self))
+        try shell(command, environment: ["CLAUDE_PLUGIN_ROOT": plugin.path(percentEncoded: false)])
     }
 
     @Test("connecting twice changes nothing further, and disconnecting leaves everything else alone")
     func roundTrip() throws {
         let other = home.appending(path: ".claude/skills/other/SKILL.md")
-        try FileManager.default.createDirectory(at: other.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try Data("Mine".utf8).write(to: other)
+        try add("Mine", to: other)
         let before = try files(in: home)
         #expect(installer.isAgentPresent)
         #expect(!installer.isInstalled)
@@ -97,18 +87,15 @@ final class ClaudeInstallerTests {
         #expect(try run(try #require(hooks()["Stop"])).output == "new\n")
     }
 
-    private func add(_ content: String, to path: String) throws {
-        let file = plugin.appending(path: path)
-        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try Data(content.utf8).write(to: file)
-    }
-
     @Test("a folder with someone else's files is neither taken over nor removed", arguments: [
         ("SKILL.md", "Mine"), (".claude-plugin/plugin.json", #"{"name":"someone-else"}"#), ("hooks/hooks.json", "{}"),
+        (".claude-plugin/plugin.json", #"{"name":"liteisland","description":"Mine"}"#), (".claude-plugin/plugin.json", "[]"),
     ])
     func foreignFolder(path: String, content: String) throws {
-        try add(content, to: path)
+        try add(content, to: plugin.appending(path: path))
         let before = try files(in: home)
+        // LiteIsland updates whatever counts as installed when it starts.
+        #expect(!installer.isInstalled)
         #expect(throws: (any Error).self) { try installer.install() }
         try installer.uninstall()
         #expect(try files(in: home) == before)
@@ -118,7 +105,7 @@ final class ClaudeInstallerTests {
     @Test("disconnecting keeps files that were added later")
     func addedFiles() throws {
         try installer.install()
-        try add("Mine", to: "SKILL.md")
+        try add("Mine", to: plugin.appending(path: "SKILL.md"))
         try installer.install()
         try installer.uninstall()
         #expect(try files(in: plugin) == ["SKILL.md"])
@@ -132,6 +119,36 @@ final class ClaudeInstallerTests {
         try FileManager.default.removeItem(at: plugin.appending(path: "hooks"))
         try installer.install()
         #expect(try hooks()["Stop"] != nil)
+        try installer.uninstall()
+        #expect(!FileManager.default.fileExists(atPath: plugin.path(percentEncoded: false)))
+    }
+
+    @Test("an installation of the first version is still recognized")
+    func firstVersion() throws {
+        try add(#"""
+        {
+          "description" : "Shows Claude sessions in the notch with LiteIsland. Managed by the app.",
+          "name" : "liteisland",
+          "version" : "1.0.0"
+        }
+        """#, to: plugin.appending(path: ".claude-plugin/plugin.json"))
+        #expect(installer.isInstalled)
+        try installer.install()
+        try installer.uninstall()
+        #expect(!FileManager.default.fileExists(atPath: plugin.path(percentEncoded: false)))
+    }
+
+    /// Earlier versions wrote to `.new` files.
+    @Test("an installation that was interrupted while writing can be completed", arguments: [
+        ".claude-plugin/.plugin.json.liteisland", "hooks/.liteisland-bridge.liteisland", "hooks/.hooks.json.liteisland",
+        ".claude-plugin/.plugin.json.new", "hooks/.liteisland-bridge.new", "hooks/.hooks.json.new",
+    ])
+    func interrupted(leftover: String) throws {
+        if !leftover.contains("plugin.json") { try installer.install() }
+        try add("half", to: plugin.appending(path: leftover))
+        try installer.install()
+        #expect(try hooks()["Stop"] != nil)
+        try add("half", to: plugin.appending(path: leftover))
         try installer.uninstall()
         #expect(!FileManager.default.fileExists(atPath: plugin.path(percentEncoded: false)))
     }

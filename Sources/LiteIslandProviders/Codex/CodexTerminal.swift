@@ -54,7 +54,7 @@ struct CodexTerminals: Sendable {
             let arguments = arguments(of: pid)
             return arguments.contains("app-server") && arguments.contains("--listen")
         },
-        open: { processes([CTL_KERN, KERN_PROC, KERN_PROC_UID, Int32(getuid())]).compactMap(terminal) }
+        open: { ProcessEntry.all(named: "codex").compactMap(terminal) }
     )
 
     private static func arguments(of pid: Int32) -> [String] {
@@ -69,35 +69,16 @@ struct CodexTerminals: Sendable {
             .map { String(decoding: $0, as: UTF8.self) }
     }
 
-    private static func process(_ pid: Int32) -> kinfo_proc? {
-        processes([CTL_KERN, KERN_PROC, KERN_PROC_PID, pid]).first
-    }
-
-    private static func processes(_ query: [Int32]) -> [kinfo_proc] {
-        var query = query, size = 0
-        guard sysctl(&query, UInt32(query.count), nil, &size, nil, 0) == 0, size > 0 else { return [] }
-        let stride = MemoryLayout<kinfo_proc>.stride
-        // Some room for processes that start in between.
-        var list = [kinfo_proc](repeating: kinfo_proc(), count: size / stride + 16)
-        size = list.count * stride
-        guard sysctl(&query, UInt32(query.count), &list, &size, nil, 0) == 0 else { return [] }
-        return Array(list.prefix(size / stride))
-    }
-
-    private static func terminal(_ process: kinfo_proc) -> CodexTerminal? {
-        let name = withUnsafeBytes(of: process.kp_proc.p_comm) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) }
-        // -1 means "no controlling terminal".
-        guard name == "codex", process.kp_eproc.e_tdev != -1,
-              let device = devname(process.kp_eproc.e_tdev, S_IFCHR)
-        else { return nil }
-        let tty = "/dev/" + String(cString: device), pid = process.kp_proc.p_pid
+    private static func terminal(_ process: ProcessEntry) -> CodexTerminal? {
         // The kernel keeps the time of the last keystroke here, as `w` shows it.
         var status = stat()
-        guard stat(tty, &status) == 0 else { return nil }
+        guard let tty = process.tty, stat(tty, &status) == 0 else { return nil }
         let input = Double(status.st_atimespec.tv_sec) + Double(status.st_atimespec.tv_nsec) / 1e9
+        // The app that launchd started and that the process descends from. Has none within tmux.
+        let app = ProcessEntry.ancestors(of: process.pid).last ?? process
         return CodexTerminal(
-            pid: pid, tty: tty, cwd: workingDirectory(of: pid), bundleIdentifier: app(of: process),
-            lastInput: Date(timeIntervalSince1970: input)
+            pid: process.pid, tty: tty, cwd: workingDirectory(of: process.pid),
+            bundleIdentifier: ProcessEntry.bundleIdentifier(of: app.pid), lastInput: Date(timeIntervalSince1970: input)
         )
     }
 
@@ -106,19 +87,5 @@ struct CodexTerminals: Sendable {
         let size = Int32(MemoryLayout<proc_vnodepathinfo>.size)
         guard proc_pidinfo(pid, PROC_PIDVNODEPATHINFO, 0, &info, size) == size else { return nil }
         return withUnsafeBytes(of: info.pvi_cdir.vip_path) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) }
-    }
-
-    /// The app that launchd started and that the process descends from. Nil within tmux.
-    private static func app(of process: kinfo_proc) -> String? {
-        var ancestor = process
-        for _ in 0..<32 where ancestor.kp_eproc.e_ppid > 1 {
-            guard let parent = Self.process(ancestor.kp_eproc.e_ppid) else { return nil }
-            ancestor = parent
-        }
-        var buffer = [UInt8](repeating: 0, count: 4 * Int(MAXPATHLEN))
-        let length = proc_pidpath(ancestor.kp_proc.p_pid, &buffer, UInt32(buffer.count))
-        let path = String(decoding: buffer.prefix(Int(max(length, 0))), as: UTF8.self)
-        guard let end = path.range(of: ".app/")?.lowerBound else { return nil }
-        return Bundle(path: path[..<end] + ".app")?.bundleIdentifier
     }
 }

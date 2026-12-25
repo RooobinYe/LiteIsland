@@ -4,7 +4,7 @@ import LiteIslandCore
 /// State of one conversation. Changes only through hooks; the transcript merely fills in text.
 ///
 /// Never `.waiting`, because no hook tells that Antigravity asks for an approval or an answer.
-struct AntigravitySession {
+struct AntigravitySession: AgentSession {
     let id: String
     private(set) var hostPID: Int32?
     private(set) var transcriptPath: String?

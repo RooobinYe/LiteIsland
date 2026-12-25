@@ -9,24 +9,15 @@ enum CodexTranscript {
         var approvesAutomatically: Bool?
     }
 
-    private static let windowSize: UInt64 = 256 * 1024
-
     /// - Parameter turnID: The current turn. Whatever belongs to earlier turns is left out.
     @concurrent
     static func read(path: String, turnID: String?) async -> Excerpt {
-        guard let file = FileHandle(forReadingAtPath: path) else { return Excerpt() }
-        defer { try? file.close() }
-        guard let size = try? file.seekToEnd() else { return Excerpt() }
-        let start = size > windowSize ? size - windowSize : 0
-        guard (try? file.seek(toOffset: start)) != nil, let window = try? file.readToEnd() else { return Excerpt() }
-        return excerpt(from: window, turnID: turnID)
+        await TranscriptTail.read(path: path).map { excerpt(from: $0, turnID: turnID) } ?? Excerpt()
     }
 
-    /// A line cut off by the window is not valid JSON and therefore skipped.
     static func excerpt(from window: Data, turnID: String?) -> Excerpt {
         var excerpt = Excerpt()
-        for line in window.split(separator: UInt8(ascii: "\n")).reversed() {
-            guard let entry = try? JSONDecoder().decode(Entry.self, from: line) else { continue }
+        for entry in TranscriptTail.entries(Entry.self, in: window) {
             if excerpt.approvesAutomatically == nil {
                 if let turnID, entry.payload.turn_id == turnID, let reviewer = entry.payload.approvals_reviewer {
                     excerpt.approvesAutomatically = reviewer != "user"

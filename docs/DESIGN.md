@@ -38,7 +38,7 @@ LiteIsland follows **macOS 26+ Human Interface Guidelines (HIG)** with zero cust
 * **Resting sessions** leave the list after 30 minutes and return with their next activity.
 * **Flat Inset List:** No nested card-inside-card boxes, no dashed dividers, no heavy borders.
 * **One Exchange Per Card:**
-  * The agent's logo stands in a column of its own, in its official color, so that all text shares one left edge. An SF Symbol stands in until an agent has a provider.
+  * The agent's logo stands in a column of its own, in its official color, so that all text shares one left edge.
   * Header line: project name + model label (muted) + phase, as plain text.
   * Body: the user's prompt on a single line (muted) behind an orange `>`, as on a command line, then at most **2 lines** of the reply as running text, without headings, code blocks, and tables. The sign tells the two apart even on a muted card.
   * Prompt and reply render **inline Markdown**: code is monospaced and orange, bold is bold, struck text recedes. Emphasis is slanted, but Chinese has no italics and gets a medium weight instead. Headings are bold, never larger.

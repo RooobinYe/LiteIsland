@@ -15,11 +15,6 @@ final class PiInstallerTests {
 
     deinit { try? FileManager.default.removeItem(at: home) }
 
-    private func add(_ content: String, to file: URL) throws {
-        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try Data(content.utf8).write(to: file)
-    }
-
     /// Every file and folder, with the content of files and the target of links.
     private func contents() throws -> [String: String] {
         let root = home.path(percentEncoded: false)
@@ -27,10 +22,6 @@ final class PiInstallerTests {
             let link = try? FileManager.default.destinationOfSymbolicLink(atPath: root + path)
             return (path, link ?? (try? String(contentsOfFile: root + path, encoding: .utf8)) ?? "folder")
         })
-    }
-
-    private func inode() throws -> Int? {
-        try FileManager.default.attributesOfItem(atPath: file.path(percentEncoded: false))[.systemFileNumber] as? Int
     }
 
     @Test("connecting twice changes nothing further, and disconnecting leaves everything else alone")
@@ -41,11 +32,11 @@ final class PiInstallerTests {
 
         try installer.install()
         #expect(installer.isInstalled)
-        let installed = try contents(), inode = try inode()
+        let installed = try contents(), number = try inode(file)
         #expect(installed.count == before.count + 2)
         try installer.install()
         #expect(try contents() == installed)
-        #expect(try self.inode() == inode)
+        #expect(try inode(file) == number)
 
         try installer.uninstall()
         try installer.uninstall()
@@ -62,10 +53,10 @@ final class PiInstallerTests {
     func update() throws {
         try add(PiExtension.header + ", older version", to: file)
         #expect(installer.isInstalled)
-        let old = try inode()
+        let old = try inode(file)
         try installer.install()
         #expect(try String(contentsOf: file, encoding: .utf8) == PiExtension.source)
-        #expect(try inode() != old)
+        #expect(try inode(file) != old)
         #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path(percentEncoded: false)) == ["index.ts"])
     }
 
@@ -81,7 +72,7 @@ final class PiInstallerTests {
         #expect(try contents() == before)
     }
 
-    @Test("a link is not followed to someone else's file", arguments: ["index.ts", ".index.ts.new"])
+    @Test("a link is not followed to someone else's file", arguments: ["index.ts", ".index.ts.liteisland", ".index.ts.new"])
     func foreignLink(name: String) throws {
         let target = home.appending(path: "notes.txt")
         try add("Mine", to: target)
@@ -102,7 +93,10 @@ final class PiInstallerTests {
         #expect(!installer.isInstalled)
     }
 
-    @Test("an empty folder and an interrupted installation can be completed", arguments: [nil, ".index.ts.new", ".DS_Store"])
+    /// Earlier versions wrote to `.new` files.
+    @Test("an empty folder and an interrupted installation can be completed", arguments: [
+        nil, ".index.ts.liteisland", ".index.ts.new", ".DS_Store",
+    ])
     func incomplete(leftover: String?) throws {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         if let leftover { try add("// Lite", to: folder.appending(path: leftover)) }
@@ -111,5 +105,7 @@ final class PiInstallerTests {
         #expect(try String(contentsOf: file, encoding: .utf8) == PiExtension.source)
         try installer.uninstall()
         #expect(!installer.isInstalled)
+        // Finder's file is not LiteIsland's to remove.
+        #expect(FileManager.default.fileExists(atPath: folder.path(percentEncoded: false)) == (leftover == ".DS_Store"))
     }
 }

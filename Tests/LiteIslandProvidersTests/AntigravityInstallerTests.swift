@@ -26,11 +26,6 @@ final class AntigravityInstallerTests {
         })
     }
 
-    private func add(_ content: String, to file: URL) throws {
-        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try Data(content.utf8).write(to: file)
-    }
-
     /// The command of every hook. Fails for any shape but the one that Antigravity accepts.
     private func hooks() throws -> [String: String] {
         struct Handler: Decodable { var type: String, command: String }
@@ -40,18 +35,7 @@ final class AntigravityInstallerTests {
     }
 
     /// Runs a hook as Antigravity does, inside the plugin's folder.
-    private func run(_ command: String) throws -> (status: Int32, output: String) {
-        let process = Process(), output = Pipe()
-        process.executableURL = URL(filePath: "/bin/sh")
-        process.arguments = ["-c", command]
-        process.currentDirectoryURL = plugin
-        process.standardOutput = output
-        process.standardError = output
-        try process.run()
-        let data = try output.fileHandleForReading.readToEnd() ?? Data()
-        process.waitUntilExit()
-        return (process.terminationStatus, String(decoding: data, as: UTF8.self))
-    }
+    private func run(_ command: String) throws -> (status: Int32, output: String) { try shell(command, in: plugin) }
 
     @Test("connecting twice changes nothing further, and disconnecting leaves everything else alone")
     func roundTrip() throws {
@@ -68,15 +52,11 @@ final class AntigravityInstallerTests {
         #expect(installer.isInstalled)
         let installed = try contents()
         #expect(installed.filter { before.keys.contains($0.key) } == before)
-        let fileNumber = { [plugin] in
-            try FileManager.default.attributesOfItem(
-                atPath: plugin.appending(path: "liteisland-bridge").path(percentEncoded: false)
-            )[.systemFileNumber] as? Int
-        }
-        let bridgeNumber = try fileNumber()
+        let installedBridge = plugin.appending(path: "liteisland-bridge")
+        let number = try inode(installedBridge)
         try installer.install()
         #expect(try contents() == installed)
-        #expect(try fileNumber() == bridgeNumber)
+        #expect(try inode(installedBridge) == number)
 
         try installer.uninstall()
         try installer.uninstall()
@@ -133,8 +113,12 @@ final class AntigravityInstallerTests {
         #expect(!installer.isInstalled)
     }
 
+    /// Earlier versions wrote to `.new` files.
     @Test("an interrupted installation can be completed or removed", arguments: [
-        [], [".plugin.json.new"], ["plugin.json", ".liteisland-bridge.new"], ["plugin.json", "liteisland-bridge", ".hooks.json.new"],
+        [], [".plugin.json.liteisland"], ["plugin.json", ".liteisland-bridge.liteisland"],
+        ["plugin.json", "liteisland-bridge", ".hooks.json.liteisland"],
+        [".plugin.json.new"], ["plugin.json", ".liteisland-bridge.new"],
+        ["plugin.json", "liteisland-bridge", ".hooks.json.new"],
     ])
     func interrupted(files: [String]) throws {
         let manifest = #"{"name":"liteisland","managedBy":"com.rooobinye.liteisland"}"#

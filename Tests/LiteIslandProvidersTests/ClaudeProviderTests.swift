@@ -5,22 +5,16 @@ import Testing
 
 @Suite("Claude provider", .timeLimit(.minutes(1)))
 struct ClaudeProviderTests {
-    private func first(
-        _ provider: ClaudeProvider, where matches: @Sendable ([SessionCard]) -> Bool
-    ) async -> [SessionCard]? {
-        await provider.snapshots().first(where: matches)
-    }
-
     private func send(_ hook: ClaudeHook, _ fields: [String: Any] = [:], pid: Int32? = nil, to provider: ClaudeProvider) async {
-        await provider.ingest(envelope(hook.rawValue, payload: payload(fields), context: HookContext(hostPID: pid)))
+        await provider.ingest(claudeEnvelope(hook, fields, context: HookContext(hostPID: pid)))
     }
 
-    private func sleeper() throws -> Process {
-        let process = Process()
-        process.executableURL = URL(filePath: "/bin/sleep")
-        process.arguments = ["60"]
-        try process.run()
-        return process
+    @Test("a subagent's event alone brings no card")
+    func subagentFirst() async {
+        let provider = ClaudeProvider()
+        await send(.toolBatch, ["agent_id": "a"], to: provider)
+        await send(.stop, ["session_id": "other"], to: provider)
+        #expect(await provider.firstCards { _ in true }?.map(\.id) == ["claude-other"])
     }
 
     @Test("a conversation that was merely opened gets no card")
@@ -29,7 +23,7 @@ struct ClaudeProviderTests {
         await send(.sessionStart, ["source": "resume"], to: provider)
         await send(.interrupt, to: provider)
         await send(.stop, ["session_id": "other"], to: provider)
-        #expect(await first(provider) { _ in true }?.map(\.id) == ["claude-other"])
+        #expect(await provider.firstCards { _ in true }?.map(\.id) == ["claude-other"])
     }
 
     @Test("a killed process takes its card along")
@@ -37,9 +31,9 @@ struct ClaudeProviderTests {
         let process = try sleeper()
         let provider = ClaudeProvider()
         await send(.prompt, pid: process.processIdentifier, to: provider)
-        #expect(await first(provider) { !$0.isEmpty } != nil)
+        #expect(await provider.firstCards { !$0.isEmpty } != nil)
         kill(process.processIdentifier, SIGKILL)
-        #expect(await first(provider, where: \.isEmpty) != nil)
+        #expect(await provider.firstCards(where: \.isEmpty) != nil)
     }
 
     @Test("a process that is already gone is noticed as well")
@@ -49,7 +43,7 @@ struct ClaudeProviderTests {
         process.waitUntilExit()
         let provider = ClaudeProvider()
         await send(.prompt, pid: process.processIdentifier, to: provider)
-        #expect(await first(provider, where: \.isEmpty) != nil)
+        #expect(await provider.firstCards(where: \.isEmpty) != nil)
     }
 
     @Test("the end of an old process does not remove a conversation that has moved to a new one")
@@ -77,7 +71,7 @@ struct ClaudeProviderTests {
         let provider = ClaudeProvider(silenceLimit: .milliseconds(50))
         await send(.permission, ["session_id": "asking"], to: provider)
         await send(.prompt, ["session_id": "silent"], to: provider)
-        let cards = await first(provider) { $0.contains { $0.phase == .done } }
+        let cards = await provider.firstCards { $0.contains { $0.phase == .done } }
         #expect(cards?.map(\.phase) == [.waiting, .done])
     }
 
@@ -85,12 +79,12 @@ struct ClaudeProviderTests {
     func drift() async {
         let provider = ClaudeProvider()
         for _ in 1...2 {
-            await provider.ingest(envelope("BrandNew", payload: "{}"))
-            await provider.ingest(envelope("Stop", payload: "not JSON: secret"))
-            await provider.ingest(envelope("Stop", payload: #"{"id":"secret"}"#))
-            await provider.ingest(envelope("Stop", payload: #"{"session_id":"s","background_tasks":7}"#))
+            await provider.ingest(RawHookEnvelope(agent: .claude, eventName: "BrandNew", payloadJSON: "{}"))
+            await provider.ingest(RawHookEnvelope(agent: .claude, eventName: "Stop", payloadJSON: "not JSON: secret"))
+            await provider.ingest(RawHookEnvelope(agent: .claude, eventName: "Stop", payloadJSON: #"{"id":"secret"}"#))
+            await provider.ingest(RawHookEnvelope(agent: .claude, eventName: "Stop", payloadJSON: #"{"session_id":"s","background_tasks":7}"#))
         }
-        await provider.ingest(envelope("UserPromptSubmit", payload: #"{"session_id":"s","transcript_path":"/nowhere"}"#))
+        await provider.ingest(RawHookEnvelope(agent: .claude, eventName: "UserPromptSubmit", payloadJSON: #"{"session_id":"s","transcript_path":"/nowhere"}"#))
         var events: [String] = []
         for await event in await provider.driftEvents() {
             events.append("\(event.eventName): \(event.detail)")
@@ -100,7 +94,7 @@ struct ClaudeProviderTests {
             "BrandNew: Unknown event", "Stop: Payload is not a JSON object", "Stop: Missing session_id",
             "Stop: Missing transcript_path", "Stop: Missing background_tasks", "UserPromptSubmit: Missing prompt",
         ])
-        #expect(await first(provider) { $0.first?.phase == .thinking } != nil)
+        #expect(await provider.firstCards { $0.first?.phase == .thinking } != nil)
     }
 
     @Test("a turn that LiteIsland joins halfway is completed from the transcript")
@@ -113,7 +107,7 @@ struct ClaudeProviderTests {
         """.utf8).write(to: file)
         let provider = ClaudeProvider()
         await send(.toolBatch, ["transcript_path": file.path(percentEncoded: false)], to: provider)
-        let card = await first(provider) { $0.first?.modelLabel != nil }?.first
+        let card = await provider.firstCards { $0.first?.modelLabel != nil }?.first
         #expect(card?.exchange == SessionExchange(prompt: "Fix it", replySummary: "Looking."))
         #expect(card?.modelLabel == "opus-5.6")
     }

@@ -52,22 +52,6 @@ final class CodexInstallerTests {
         try JSONSerialization.data(withJSONObject: root).write(to: file)
     }
 
-    private func inode(_ url: URL) throws -> Int? {
-        try FileManager.default.attributesOfItem(atPath: url.path(percentEncoded: false))[.systemFileNumber] as? Int
-    }
-
-    private func run(_ command: String) throws -> (status: Int32, output: String) {
-        let process = Process(), output = Pipe()
-        process.executableURL = URL(filePath: "/bin/sh")
-        process.arguments = ["-c", command]
-        process.standardOutput = output
-        process.standardError = output
-        try process.run()
-        let data = try output.fileHandleForReading.readToEnd() ?? Data()
-        process.waitUntilExit()
-        return (process.terminationStatus, String(decoding: data, as: UTF8.self))
-    }
-
     private let other: [String: Any] = ["hooks": [["type": "command", "command": "echo later"]]]
 
     @Test("without any hooks before, disconnecting leaves nothing behind")
@@ -113,7 +97,7 @@ final class CodexInstallerTests {
         try Data("#!/bin/sh\necho new\n".utf8).write(to: bridge)
         try installer.install()
         #expect(try inode(file) == before)
-        #expect(try run(#require(try command(groups("Stop")[0]))).output == "new\n")
+        #expect(try shell(#require(try command(groups("Stop")[0]))).output == "new\n")
     }
 
     @Test("every hook reaches the bridge, and stays silent once it is gone")
@@ -123,10 +107,10 @@ final class CodexInstallerTests {
         #expect(Set(hooks.keys) == Set(CodexHook.allCases.map(\.rawValue)))
         #expect(hooks["PreToolUse"]?.first?["matcher"] as? String == "^request_user_input$")
         for (event, groups) in hooks {
-            #expect(try run(#require(command(groups[0]))) == (0, "--agent codex --event \(event)\n"))
+            #expect(try shell(#require(command(groups[0]))) == (0, "--agent codex --event \(event)\n"))
         }
         try installer.uninstall()
-        #expect(try run(#require(command(hooks["Stop"]![0]))) == (0, ""))
+        #expect(try shell(#require(command(hooks["Stop"]![0]))) == (0, ""))
     }
 
     @Test("hooks added later survive, and keep the position their review depends on")
@@ -212,7 +196,7 @@ final class CodexInstallerTests {
         try Data("half".utf8).write(to: home.appending(path: ".codex/.hooks.json.liteisland"))
         #expect(installer.isInstalled)
         try installer.install()
-        #expect(try run(#require(try command(groups("Stop")[1]))).output == "--agent codex --event Stop\n")
+        #expect(try shell(#require(try command(groups("Stop")[1]))).output == "--agent codex --event Stop\n")
         try FileManager.default.removeItem(at: installedBridge)
         try installer.uninstall()
         #expect(try root() == root(foreign))
