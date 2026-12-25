@@ -115,7 +115,7 @@ The **Known inputs** below were learned from `CodeIsland` and from inspecting li
 ### M5.1 — `AntigravityProvider`
 - Confirmed inputs (Antigravity 2.43.1; fixtures recorded from its engine with a mock model):
   - Antigravity loads `~/.gemini/config/plugins/<name>/` as a plugin by itself, with the next message even in open conversations, and runs its hooks inside that folder. The shared `~/.gemini/config/hooks.json` stays untouched. `PreInvocation` and `Stop` take a plain list of handlers; any other shape is ignored silently.
-  - The payload has `conversationId`, `lastUserInput`, `modelName`, `cwd`, and `workspacePaths`, but no reply. The transcript already has it when `Stop` fires.
+  - The payload has `conversationId`, `lastUserInput`, `modelName`, `cwd`, and `workspacePaths`, but no reply. The transcript already has it when `Stop` fires. `lastUserInput` is empty for an image alone, and a turn that Antigravity starts by itself repeats the input before it.
   - `Stop` carries `fullyIdle: false` while a command, timer, or subagent runs in the background, whose end wakes the agent up again. A subagent is a conversation of its own whose `rootConversationId` names the visible one.
   - No hook fires while Antigravity waits for an approval or an answer, so a card is never `.waiting`. None fires for an interrupted turn either, although the documentation promises `USER_CANCELED`: its card stays `.thinking` until the next prompt or the silence limit.
   - One `language_server` runs all conversations. After a restart, it resumes unfinished turns by itself. No link opens an existing conversation, so a click only activates the app.

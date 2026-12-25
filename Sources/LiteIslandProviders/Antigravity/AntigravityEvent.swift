@@ -25,7 +25,10 @@ struct AntigravityEvent {
     var conversationID: String
     /// Set for a subagent, which is a conversation of its own. Leads to the one the user sees.
     var rootConversationID: String?
+    /// Nil for input without text, such as an image alone.
     var prompt: String?
+    /// Whether the hook told the input at all, even an empty one.
+    var hasInput: Bool
     var model: String?
     var transcriptPath: String?
     /// Set for `stop` only.
@@ -61,11 +64,10 @@ struct AntigravityEvent {
         transcriptPath = string("transcriptPath")
         date = envelope.capturedAt
         if transcriptPath == nil { reportDrift("Missing transcriptPath") }
-        if let input = payload["lastUserInput"] as? String {
-            prompt = AntigravityPrompt.singleLine(input)
-        } else {
-            reportDrift("Missing lastUserInput")
-        }
+        let input = payload["lastUserInput"] as? String
+        hasInput = input != nil
+        prompt = input.flatMap(AntigravityPrompt.singleLine)
+        if input == nil { reportDrift("Missing lastUserInput") }
 
         if hook == .stop {
             let isIdle = payload["fullyIdle"] as? Bool

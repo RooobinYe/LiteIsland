@@ -110,11 +110,14 @@ final class AntigravityInstallerTests {
 
     @Test("a folder with someone else's files is neither taken over nor removed", arguments: [
         ("notes.md", "Mine"), ("plugin.json", #"{"name":"someone-else"}"#), ("plugin.json", "not JSON"),
-        ("plugin.json", "[]"), ("hooks.json", "{}"), ("skills/a/SKILL.md", "Mine"),
+        ("plugin.json", #"{"name":"liteisland","description":"Mine"}"#), ("plugin.json", "[]"),
+        ("hooks.json", "{}"), ("skills/a/SKILL.md", "Mine"),
     ])
     func foreignFolder(path: String, content: String) throws {
         try add(content, to: plugin.appending(path: path))
         let before = try contents()
+        // LiteIsland updates whatever counts as installed when it starts.
+        #expect(!installer.isInstalled)
         #expect(throws: (any Error).self) { try installer.install() }
         try installer.uninstall()
         #expect(try contents() == before)
@@ -134,14 +137,15 @@ final class AntigravityInstallerTests {
         [], [".plugin.json.new"], ["plugin.json", ".liteisland-bridge.new"], ["plugin.json", "liteisland-bridge", ".hooks.json.new"],
     ])
     func interrupted(files: [String]) throws {
+        let manifest = #"{"name":"liteisland","managedBy":"com.rooobinye.liteisland"}"#
         try FileManager.default.createDirectory(at: plugin, withIntermediateDirectories: true)
-        for file in files { try add(#"{"name":"liteisland"}"#, to: plugin.appending(path: file)) }
+        for file in files { try add(manifest, to: plugin.appending(path: file)) }
         try installer.uninstall()
         if files.contains("plugin.json") {
             #expect(!FileManager.default.fileExists(atPath: plugin.path(percentEncoded: false)))
         }
         try FileManager.default.createDirectory(at: plugin, withIntermediateDirectories: true)
-        for file in files { try add(#"{"name":"liteisland"}"#, to: plugin.appending(path: file)) }
+        for file in files { try add(manifest, to: plugin.appending(path: file)) }
         try installer.install()
         #expect(try hooks()["Stop"] != nil)
         try installer.uninstall()

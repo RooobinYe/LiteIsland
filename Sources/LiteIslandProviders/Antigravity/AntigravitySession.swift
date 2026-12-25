@@ -11,6 +11,9 @@ struct AntigravitySession {
     private var title = "Antigravity"
     private var model: String?
     private var exchange = SessionExchange()
+    private var previousExchange: SessionExchange?
+    /// Whether the hooks told the prompt, even if it has no text.
+    private var knowsPrompt = false
     private var focusTarget: FocusTarget?
     private var updatedAt: Date
     private var turn = SessionPhase.thinking
@@ -24,6 +27,7 @@ struct AntigravitySession {
         id = event.conversationID
         updatedAt = event.date
         apply(event)
+        previousExchange = nil
     }
 
     var phase: SessionPhase { isSilent ? .done : turn }
@@ -52,9 +56,13 @@ struct AntigravitySession {
         let previousPhase = phase
         isSilent = false
         // A prompt sent while the agent works joins the turn, so it may first show up in its end.
-        let hasNewPrompt = event.prompt != nil && event.prompt != exchange.prompt
+        // One without text is new as well: a turn that Antigravity starts by itself, such as after a
+        // command in the background, repeats the prompt before it.
+        let hasNewPrompt = event.hasInput && event.prompt != exchange.prompt
+        knowsPrompt = event.hasInput
+        if hasNewPrompt { previousExchange = exchange }
         if hasNewPrompt || event.hook == .invocation && !turn.isActive {
-            exchange = SessionExchange(prompt: event.prompt ?? exchange.prompt)
+            exchange = SessionExchange(prompt: event.prompt)
             turn = .thinking
             finishedAt = nil
         }
@@ -80,7 +88,10 @@ struct AntigravitySession {
 
     /// Takes over text that the hooks did not carry.
     mutating func enrich(with excerpt: AntigravityTranscript.Excerpt) {
-        exchange.prompt = exchange.prompt ?? excerpt.prompt
+        // The transcript does not have the new prompt yet, so its reply is the previous one.
+        if excerpt.coversTurn, let previousExchange, excerpt.prompt == previousExchange.prompt,
+           excerpt.prompt != exchange.prompt { return }
+        if !knowsPrompt { exchange.prompt = exchange.prompt ?? excerpt.prompt }
         // The error says more than what the agent wrote before it.
         guard turn != .error else { return }
         if excerpt.reply != nil || excerpt.coversTurn { exchange.replySummary = excerpt.reply }

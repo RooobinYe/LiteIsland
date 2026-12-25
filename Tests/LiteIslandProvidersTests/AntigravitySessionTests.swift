@@ -36,6 +36,9 @@ struct AntigravitySessionTests {
         // The interruption fires no hook.
         ("interrupted-then-prompt", [.thinking, .thinking, .done]),
         ("prompt-while-working", [.thinking, .thinking, .done]),
+        // The image starts a command in the background, which wakes the agent up again.
+        ("image-prompt", [.thinking, .done, .thinking, .thinking, .thinking, .thinking, .done]),
+        ("image-while-working", [.thinking, .thinking, .done]),
     ] as [(String, [SessionPhase])])
     func recorded(fixture: String, phases: [SessionPhase]) throws {
         let cards = try cards(replaying: fixture)
@@ -70,6 +73,45 @@ struct AntigravitySessionTests {
         #expect(try cards(replaying: "prompt-while-working").map(\.exchange.prompt) == [
             "Please do the slow task.", "Please do the slow task.", "And another thing",
         ])
+    }
+
+    @Test("an image alone replaces the prompt before, but a turn that Antigravity starts does not", arguments: [
+        ("image-prompt", 2), ("image-while-working", 2), ("background-server", 5), ("background-command", 5),
+    ])
+    func promptWithoutText(fixture: String, withPrompt count: Int) throws {
+        let prompts = try cards(replaying: fixture).map(\.exchange.prompt)
+        #expect(prompts.prefix(count).allSatisfy { $0 != nil && $0 == prompts[0] })
+        #expect(prompts.dropFirst(count).allSatisfy { $0 == nil })
+    }
+
+    @Test("a transcript without the new prompt brings nothing back", arguments: [
+        ("Old", ""), ("Old", "New"), ("", "New"),
+    ])
+    func lateTranscript(old: String, new: String) throws {
+        let stale = AntigravityTranscript.Excerpt(prompt: old.isEmpty ? nil : old, reply: "Old reply", coversTurn: true)
+        let prompt = new.isEmpty ? nil : new
+        var session = try #require(AntigravitySession(startingWith: invocation(["lastUserInput": old])))
+        session.enrich(with: stale)
+        session.apply(try stop(["lastUserInput": old]))
+        session.apply(try invocation(["lastUserInput": new]))
+        session.enrich(with: stale)
+        #expect(session.card.exchange == SessionExchange(prompt: prompt))
+        session.enrich(with: .init(prompt: prompt, reply: "New reply", coversTurn: true))
+        #expect(session.card.exchange == SessionExchange(prompt: prompt, replySummary: "New reply"))
+    }
+
+    @Test("an older prompt never stands in for an image, even in a conversation that LiteIsland joins halfway")
+    func imageFirst() throws {
+        var session = try #require(AntigravitySession(startingWith: invocation(["lastUserInput": ""])))
+        session.enrich(with: .init(prompt: "Old", coversTurn: true))
+        #expect(session.card.exchange == SessionExchange())
+    }
+
+    @Test("the transcript fills in a prompt that the hooks do not tell")
+    func missingInput() throws {
+        var session = try #require(AntigravitySession(startingWith: invocation(["lastUserInput": NSNull()])))
+        session.enrich(with: .init(prompt: "Hi", reply: "Text", coversTurn: true))
+        #expect(session.card.exchange == SessionExchange(prompt: "Hi", replySummary: "Text"))
     }
 
     @Test("a conversation in a terminal leads to its tab")

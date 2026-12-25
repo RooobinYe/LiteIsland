@@ -18,6 +18,9 @@ public struct AntigravityInstaller: AgentInstaller {
 
     private static let name = "liteisland"
     private static let bridgeName = "liteisland-bridge"
+    /// Marks the folder as LiteIsland's, since anyone can name a plugin `liteisland`. Must never
+    /// change, or existing installations can neither be updated nor removed. Antigravity ignores it.
+    private static let ownerKey = "managedBy", owner = "com.rooobinye.liteisland"
 
     private let configuration: URL
     private let bridge: URL
@@ -46,7 +49,7 @@ public struct AntigravityInstaller: AgentInstaller {
         guard let data = try? Data(contentsOf: manifest),
               let manifest = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
         else { return false }
-        return manifest["name"] as? String == Self.name
+        return manifest[Self.ownerKey] as? String == Self.owner
     }
 
     /// Also brings an existing installation up to date.
@@ -62,6 +65,7 @@ public struct AntigravityInstaller: AgentInstaller {
         // The hooks come last, so that they never point to a bridge that is not there yet.
         try Self.write(Self.json([
             "name": Self.name,
+            Self.ownerKey: Self.owner,
             "description": "Shows Antigravity conversations in the notch with LiteIsland. Managed by the app.",
         ]), to: manifest)
         try Self.write(bridge, to: installedBridge, permissions: 0o755)
