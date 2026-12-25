@@ -56,7 +56,7 @@ This document defines what LiteIsland actually protects against—and just as im
 * **Strictly Forbidden permissions:**
   * **No Screen Recording** (never call APIs that trigger Screen Recording prompts, such as reading other apps' window names via `CGWindowListCopyWindowInfo`). The setup guide reads only the positions and sizes of System Settings windows, which need no permission.
   * **No Full Disk Access**, **No Microphone**, **No Camera**, **No Contacts/Location**, **No Root elevation**.
-* **Signing hygiene:** Sign local development builds with a stable Apple Development or local self-signed identity so macOS Accessibility grants persist across rebuilds instead of requiring repeated re-authorization.
+* **Signing hygiene:** Sign installed builds with a stable identity, so macOS permissions persist across rebuilds instead of requiring repeated re-authorization. `scripts/create-signing-identity.sh` creates a self-signed one in the login keychain. Its key is not exportable, and the certificate is never trusted system-wide, because `codesign` does not need that. `scripts/build-app.sh` prefers it, then an Apple Development certificate, and otherwise signs ad hoc with a warning. The certificate never leaves the Mac, so GitHub Actions builds are signed ad hoc.
 
 ---
 

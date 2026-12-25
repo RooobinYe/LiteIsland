@@ -35,3 +35,19 @@ swift run LiteIsland --replay Fixtures/demo.jsonl
 ```
 
 Push the pointer against the top screen edge above the notch to expand it.
+
+## Install
+
+Build the disk image, open it, and drag LiteIsland into Applications. Quit a running LiteIsland before you replace it.
+
+```bash
+./scripts/build-dmg.sh
+```
+
+`./scripts/build-app.sh` builds only `.build/LiteIsland.app`. Both sign ad hoc, so macOS asks for all permissions again after every update. The same goes for disk images from the **Build DMG** workflow on GitHub, whose first launch also has to be allowed under **Privacy & Security** in System Settings.
+
+To keep the permissions across updates, optionally create a self-signed certificate once per Mac. It needs no Apple account, and later builds use it by themselves:
+
+```bash
+./scripts/create-signing-identity.sh
+```

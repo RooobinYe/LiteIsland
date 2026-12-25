@@ -1,0 +1,91 @@
+{
+  "fill" : {
+    "linear-gradient" : [
+      "extended-srgb:1.00000,0.99600,0.94500,1.00000",
+      "extended-srgb:1.00000,0.97600,0.88600,1.00000"
+    ],
+    "orientation" : {
+      "start" : {
+        "x" : 0.5,
+        "y" : 0
+      },
+      "stop" : {
+        "x" : 0.5,
+        "y" : 1
+      }
+    }
+  },
+  "groups" : [
+    {
+      "layers" : [
+        {
+          "glass" : true,
+          "image-name" : "overlap-2-3.svg",
+          "name" : "overlap-2-3"
+        },
+        {
+          "glass" : true,
+          "image-name" : "overlap-1-2.svg",
+          "name" : "overlap-1-2"
+        },
+        {
+          "glass" : true,
+          "image-name" : "overlap-0-3.svg",
+          "name" : "overlap-0-3"
+        },
+        {
+          "glass" : true,
+          "image-name" : "overlap-0-1.svg",
+          "name" : "overlap-0-1"
+        }
+      ],
+      "lighting" : "individual",
+      "shadow" : {
+        "kind" : "layer-color",
+        "opacity" : 0
+      },
+      "translucency" : {
+        "enabled" : false,
+        "value" : 0
+      }
+    },
+    {
+      "layers" : [
+        {
+          "glass" : true,
+          "image-name" : "shape-3.svg",
+          "name" : "shape-3"
+        },
+        {
+          "glass" : true,
+          "image-name" : "shape-2.svg",
+          "name" : "shape-2"
+        },
+        {
+          "glass" : true,
+          "image-name" : "shape-1.svg",
+          "name" : "shape-1"
+        },
+        {
+          "glass" : true,
+          "image-name" : "shape-0.svg",
+          "name" : "shape-0"
+        }
+      ],
+      "lighting" : "individual",
+      "shadow" : {
+        "kind" : "layer-color",
+        "opacity" : 0.40000000000000002
+      },
+      "translucency" : {
+        "enabled" : true,
+        "value" : 0.20000000000000001
+      }
+    }
+  ],
+  "supported-platforms" : {
+    "squares" : [
+      "macOS"
+    ]
+  }
+}

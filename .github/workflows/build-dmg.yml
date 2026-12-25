@@ -1,0 +1,22 @@
+name: Build DMG
+
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    # ARM64, with the same generation of Xcode as used locally.
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      # There is no certificate here. The app is signed ad hoc, so macOS asks for permissions again
+      # after every update, and blocks the first launch until it is allowed in System Settings.
+      - run: ./scripts/build-dmg.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: LiteIsland
+          path: .build/LiteIsland-*.dmg
+          if-no-files-found: error
