@@ -100,6 +100,20 @@ final class CodexInstallerTests {
         #expect(try shell(#require(try command(groups("Stop")[0]))).output == "new\n")
     }
 
+    @Test("an update removes a hook that is no longer needed, but nobody else's")
+    func formerHook() throws {
+        try installer.install()
+        let before = try root()
+        let own = try #require(try command(groups("Stop")[0])).replacing("--event Stop", with: "--event PermissionRequest")
+        let former: [String: Any] = ["hooks": [["type": "command", "command": own, "timeout": 3]]]
+        try edit("PermissionRequest") { $0 = [former] }
+        try installer.install()
+        #expect(try root() == before)
+        try edit("PermissionRequest") { $0 = [former, self.other] }
+        try installer.install()
+        #expect(try groups("PermissionRequest").map(command) == [nil, "echo later"])
+    }
+
     @Test("every hook reaches the bridge, and stays silent once it is gone")
     func commands() throws {
         try installer.install()

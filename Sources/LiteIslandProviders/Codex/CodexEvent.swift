@@ -6,7 +6,6 @@ enum CodexHook: String, CaseIterable {
     case prompt = "UserPromptSubmit"
     /// Installed for the one tool that asks the user a question.
     case question = "PreToolUse"
-    case permission = "PermissionRequest"
     case request = "PreModelRequest"
     case response = "PostModelRequest"
     case stop = "Stop"
@@ -96,7 +95,7 @@ struct CodexEvent {
         case .stop:
             if payload["last_assistant_message"] == nil { reportDrift("Missing last_assistant_message") }
             reply = payload.string("last_assistant_message").flatMap(CodexText.reply)
-        case .question, .permission, .interrupt, .sessionEnd:
+        case .question, .interrupt, .sessionEnd:
             break
         }
 

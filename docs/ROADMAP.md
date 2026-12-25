@@ -131,8 +131,8 @@ The **Known inputs** below were learned from `CodeIsland` and from inspecting li
   - `Interrupt` and `SessionEnd` hook timeouts are capped at 3 s.
   - Opening or resuming a conversation fires nothing before the first prompt, and a resumed one keeps its `session_id`.
   - A failed turn has no `Stop`, only a `PostModelRequest` with `status: "failed"` for each attempt. The card shows the error once Codex has not tried again for 10 s.
-  - Neither approving nor declining fires an event. The next `PreModelRequest` ends `.waiting`, after the approved tool has finished.
-  - `PermissionRequest` also fires when a model decides instead of the user. Only the transcript names the reviewer: `turn_context` for its own turn, whereas `thread_settings_applied` is meant for later ones. Until that is read, the card shows `.waiting`.
+  - No hook says that the user is asked for an approval. `PermissionRequest` fires before Codex decides whether the user or a model is asked, and does not tell which. LiteIsland does not guess: it leaves the hook out, and the card stays `.thinking`.
+  - Only a question through `request_user_input` shows `.waiting`. Nothing fires for the answer, so the next `PreModelRequest` ends it. Subagents cannot use that tool, so none of their events changes a card.
   - `guardian` threads run no hooks. `/review` does, in a thread of its own that never reports its end, so it shows no activity.
   - The CLI runs the sessions of all terminals in one background server, whose hooks do not name the terminal. The provider takes the one that received a keystroke around the time of the prompt, and prefers the known one if there are several. The server completes a turn even if its terminal is closed.
   - Only the default `~/.codex` is supported, not another `CODEX_HOME`.
@@ -150,6 +150,7 @@ The **Known inputs** below were learned from `CodeIsland` and from inspecting li
   - `Stop` carries `last_assistant_message` and `background_tasks`, and an interrupted turn fires `Interrupt` instead. Before 2.1.335 there is no `Interrupt` and no `model`; unknown hook names are ignored, so one installation serves every version. There, an interrupted turn stays `.thinking` until the next prompt or the silence limit.
   - The output of a `! command` arrives as a prompt, and Claude answers it briefly. For a command that keeps running, Claude Desktop sends it only after 5 minutes. It is a turn like any other, and its card shows the command.
   - Approving a permission request fires no event. The card stays `.waiting` until the approved tool has finished.
+  - According to the documentation, `PermissionRequest` fires when Claude Code is about to ask the user. It also fires for a call that is denied at once because nobody can be asked, as with `claude -p`, so such a card may show `.waiting` until that tool call ends.
   - Claude Desktop keeps idle sessions running for hours, but ends them under memory pressure. Their cards go with them and return with the next prompt.
 - Known inputs: Claude Desktop runs the same engine and hooks as the CLI. Install hooks with `--capture-env CLAUDE_CODE_HOST_SESSION_ID`; `claude://code/continue?session=<that ID>` opens the exact Code-tab session, whereas the payload's `session_id` does not work there.
 - Isolated plugin-based hook installer (never mutating global `~/.claude/settings.json` directly) + clean uninstaller.

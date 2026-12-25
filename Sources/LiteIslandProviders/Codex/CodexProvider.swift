@@ -67,15 +67,13 @@ public actor CodexProvider: SessionProvider, SessionTracking {
         return terminal
     }
 
-    /// Fills in what the event did not carry: replies in the middle of a turn, who decides on approvals,
-    /// and the prompt if LiteIsland was started after it.
+    /// Fills in what the event did not carry: replies in the middle of a turn, and the prompt if
+    /// LiteIsland was started after it.
     private func readTranscript(of session: CodexSession, after event: CodexEvent) {
         // The end of a request says nothing new, and must not cut off a read that is under way.
-        guard event.subagentID == nil || event.hook == .permission, event.hook != .response,
-              let path = session.transcriptPath
-        else { return }
+        guard event.subagentID == nil, event.hook != .response, let path = session.transcriptPath else { return }
         readTranscript(for: session.id) { [turnID = session.turnID] in
             await CodexTranscript.read(path: path, turnID: turnID)
-        } enrich: { $0.enrich(with: $1, at: .now) }
+        } enrich: { $0.enrich(with: $1) }
     }
 }

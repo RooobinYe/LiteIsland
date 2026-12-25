@@ -158,10 +158,8 @@ extension SessionTracking {
 
     private func finishRead(for id: String, enrich: @Sendable (inout Session) -> Void) {
         guard !Task.isCancelled, var session = store.sessions[id] else { return }
-        let patience = session.patience(silenceLimit: store.silenceLimit)
         enrich(&session)
         store.sessions[id] = session
-        if session.patience(silenceLimit: store.silenceLimit) != patience { restartSilenceTimer(for: session) }
         publish()
     }
 }
