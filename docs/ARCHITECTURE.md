@@ -146,6 +146,7 @@ LiteIsland/
     ├── LiteIslandTransportTests/ # Framing, socket server, capture/replay, real bridge binary
     ├── LiteIslandChromeTests/    # Geometry, icon avoidance, edge push, collapse timing
     ├── LiteIslandUITests/        # Markdown, view model, PNG snapshots
+    ├── LiteIslandTests/          # Fixture replay
     └── LiteIslandProvidersTests/ # Pure deterministic event-sequence tests per agent
 ```
 
@@ -167,6 +168,6 @@ Rather than building a monitoring stack or benchmark suite, LiteIsland enforces 
 | Budget | Target | Why |
 | :--- | :--- | :--- |
 | **`liteisland-bridge` latency** | `< 50 ms`, always exits `0` | Hook execution must never stall or break an agent turn. |
-| **Idle CPU / Memory** | `~0%` idle CPU, `< 60 MB` RSS | Event-driven + `kqueue` liveness; proves no hidden polling loops. |
+| **Idle CPU / Memory** | `~0%` idle CPU, `< 100 MB` RSS | Event-driven + `kqueue` liveness; proves no hidden polling loops. An empty AppKit + SwiftUI app already takes about 70 MB, mostly shared system frameworks; the island peaks at about 80 MB. |
 | **File & Core Discipline** | `SessionHub` stays a pure aggregator; review responsibilities if a file passes `~600–800 LOC` | Prevents another 6,900-line `AppState` monolith without forcing artificial micro-files. |
 | **Boundary Hygiene** | `0` agent branches in `Core`/`Chrome`/`UI`; `0` forbidden TCC APIs | Enforced automatically in `./scripts/verify.sh`. |

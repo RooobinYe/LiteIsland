@@ -30,9 +30,8 @@ actor FixtureProvider: SessionProvider {
         else { return }
         // Card IDs are unique across agents, session IDs in a fixture need not be.
         let id = "\(agent.rawValue)-\(payload.id)"
-        if envelope.eventName == "end" {
-            cards[id] = nil
-        } else {
+        switch envelope.eventName {
+        case "card":
             cards[id] = SessionCard(
                 id: id,
                 agent: agent,
@@ -43,6 +42,10 @@ actor FixtureProvider: SessionProvider {
                 focusTarget: envelope.context?.defaultFocusTarget,
                 updatedAt: envelope.capturedAt
             )
+        case "end":
+            cards[id] = nil
+        default:
+            return
         }
         continuation.yield(Array(cards.values))
     }

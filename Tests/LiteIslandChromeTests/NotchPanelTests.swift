@@ -80,6 +80,38 @@ struct NotchPanelTests {
 
     @Observable final class Content { var isShown = true }
 
+    @Test("moves an open island as soon as its display changes")
+    func displayChanges() {
+        panel.expand()
+        var display = panel.state.display
+        display.frame = CGRect(x: 0, y: 0, width: 1800, height: 1169)
+        display.notch = 807.5...992.5
+        panel.move(to: display)
+        #expect(panel.frame == NotchLayout.panelFrame(on: display, anchorX: 900))
+        // The pointer is no longer over it.
+        #expect(!panel.state.isExpanded)
+    }
+
+    @Test("keeps an open island in place when menu bar icons change")
+    func iconsChange() async throws {
+        let display = DisplayGeometry(frame: CGRect(x: 0, y: 0, width: 1920, height: 1080), barHeight: 24)
+        let panel = NotchPanel(
+            display: display,
+            pointerLocation: { CGPoint(x: 960, y: 1080) },
+            collapsedContent: { EmptyView() },
+            expandedContent: { EmptyView() }
+        )
+        defer { panel.close() }
+        panel.expand()
+        let frame = panel.frame
+        panel.state.icons = [900...1000]
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(panel.frame == frame)
+        panel.collapse()
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(panel.frame != frame)
+    }
+
     @Test("stays open while the pointer moves around inside")
     func movingInside() async throws {
         panel.pointerMoved(to: CGPoint(x: 756, y: 982))

@@ -15,7 +15,8 @@ struct ReplyMarkdown: Equatable {
 
     /// Height budget shared by all blocks, in approximate lines of text.
     private static let maximumLines = 8
-    private static let charactersPerLine = 85
+    /// Line width in columns: one for a Latin letter, two for a Chinese character.
+    private static let columnsPerLine = 85
     /// Far more than can be shown, but bounded, because a reply can be of any length.
     private static let maximumCharacters = 4_000
 
@@ -43,19 +44,31 @@ struct ReplyMarkdown: Equatable {
     private static func fit(_ block: Block, into limit: Int) -> (Block, lines: Int) {
         switch block {
         case let .text(text, _), let .listItem(text, _, _):
-            let maximum = limit * charactersPerLine
-            let count = text.characters.count
-            guard count > maximum else {
-                return (block, max(1, (count + charactersPerLine - 1) / charactersPerLine))
-            }
-            let shortened = AttributedString(text[..<text.index(text.startIndex, offsetByCharacters: maximum)])
-            return (block.replacingText(with: shortened), limit)
+            let (fitted, lines) = fit(text, into: limit)
+            return (block.replacingText(with: fitted), lines)
         case let .code(code):
             let lines = code.split(separator: "\n", omittingEmptySubsequences: false)
             return (.code(lines.prefix(limit).joined(separator: "\n")), min(lines.count, limit))
         case let .table(rows):
             return (.table(Array(rows.prefix(limit))), min(rows.count, limit))
         }
+    }
+
+    /// Follows the text the way it wraps on the card, including hard line breaks.
+    private static func fit(_ text: AttributedString, into limit: Int) -> (AttributedString, lines: Int) {
+        var lines = 1
+        var column = 0
+        for index in text.characters.indices {
+            let character = text.characters[index]
+            let width = character.isNewline ? 0 : character.columns
+            if character.isNewline || column + width > columnsPerLine {
+                guard lines < limit else { return (AttributedString(text[..<index]), limit) }
+                lines += 1
+                column = 0
+            }
+            column += width
+        }
+        return (text, lines)
     }
 
     // MARK: - Parsing
@@ -129,6 +142,17 @@ private extension ReplyMarkdown.Block {
         case let .text(_, isHeading): .text(text, isHeading: isHeading)
         case let .listItem(_, marker, depth): .listItem(text, marker: marker, depth: depth)
         case .code, .table: self
+        }
+    }
+}
+
+private extension Character {
+    /// Two for East Asian wide characters and emoji, otherwise one.
+    var columns: Int {
+        switch unicodeScalars.first?.value ?? 0 {
+        case 0x1100...0x115F, 0x2E80...0xA4CF, 0xAC00...0xD7A3, 0xF900...0xFAFF, 0xFE30...0xFE6F,
+             0xFF00...0xFF60, 0xFFE0...0xFFE6, 0x1F300...0x1FAFF, 0x20000...0x3FFFD: 2
+        default: 1
         }
     }
 }

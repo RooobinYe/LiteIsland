@@ -161,7 +161,7 @@ The **Known inputs** below were learned from `CodeIsland` and from inspecting li
 - Optional GitHub Actions workflow (`workflow_dispatch`) for ARM64 macOS DMG builds.
 - Steady-state verification during real daily use with all 4 agents:
   - Idle CPU `~0%` (confirming no hidden polling timers)
-  - Resident memory `< 60 MB`
+  - Resident memory `< 100 MB`
   - Zero zombie cards after killing/closing terminals and desktop apps
 
 **Done When:**

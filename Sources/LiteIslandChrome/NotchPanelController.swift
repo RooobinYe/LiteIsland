@@ -80,7 +80,7 @@ public final class NotchPanelController<Collapsed: View, Expanded: View> {
                 collapsedContent: collapsedContent,
                 expandedContent: expandedContent
             )
-            panel.state.display = display
+            panel.move(to: display)
             panel.show()
             panels[id] = panel
         }

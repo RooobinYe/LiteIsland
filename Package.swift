@@ -63,5 +63,10 @@ let package = Package(
             dependencies: ["LiteIslandCore", "LiteIslandChrome", "LiteIslandUI"],
             path: "Tests/LiteIslandUITests"
         ),
+        .testTarget(
+            name: "LiteIslandTests",
+            dependencies: ["LiteIsland", "LiteIslandCore"],
+            path: "Tests/LiteIslandTests"
+        ),
     ]
 )

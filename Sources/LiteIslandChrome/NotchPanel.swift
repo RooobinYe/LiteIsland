@@ -111,6 +111,18 @@ final class NotchPanel<Collapsed: View, Expanded: View> {
         apply(state.layout)
     }
 
+    /// The panel's position, in global AppKit coordinates.
+    var frame: CGRect { window.frame }
+
+    /// Follows a change of the display's size, position, or notch, even while the island is open:
+    /// its old position means nothing on the new geometry.
+    func move(to display: DisplayGeometry) {
+        guard display != state.display else { return }
+        state.display = display
+        place(state.layout)
+        apply(state.layout)
+    }
+
     func show() {
         apply(state.layout)
         window.orderFrontRegardless()
@@ -172,11 +184,8 @@ final class NotchPanel<Collapsed: View, Expanded: View> {
     // MARK: - Layout
 
     private func apply(_ layout: NotchLayout) {
-        // Moving an open island would pull it away from under the pointer.
-        if !state.isExpanded {
-            let frame = NotchLayout.panelFrame(on: state.display, anchorX: layout.anchorX)
-            if window.frame != frame { window.setFrame(frame, display: true) }
-        }
+        // Making way for a menu bar icon would pull an open island away from under the pointer.
+        if !state.isExpanded { place(layout) }
         let bounds = trackingView.bounds
         trackingView.islandRect = CGRect(
             x: bounds.midX + layout.offsetX - layout.size.width / 2,
@@ -186,6 +195,11 @@ final class NotchPanel<Collapsed: View, Expanded: View> {
         )
         // The island may have shrunk away from a resting pointer, which sends no exit event.
         if state.isExpanded, !islandContainsPointer { pointerExited() }
+    }
+
+    private func place(_ layout: NotchLayout) {
+        let frame = NotchLayout.panelFrame(on: state.display, anchorX: layout.anchorX)
+        if window.frame != frame { window.setFrame(frame, display: true) }
     }
 
     private var islandContainsPointer: Bool {
