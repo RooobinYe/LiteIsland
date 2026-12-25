@@ -27,3 +27,11 @@ Requires **macOS 26+** and **Xcode 26+ / Swift 6.2+**.
 swift build
 swift test
 ```
+
+Show the island with recorded demo sessions instead of live ones:
+
+```bash
+swift run LiteIsland --replay Fixtures/demo.jsonl
+```
+
+Push the pointer against the top screen edge above the notch to expand it.

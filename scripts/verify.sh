@@ -24,7 +24,7 @@ fi
 
 # Only providers and the app's wiring may name a specific agent. The one exception is the
 # AgentKind declaration with its display metadata. `.pi` is matched only as a switch case,
-# because `Double.pi` is legitimate in UI code. Chrome and UI do not exist before M2.
+# because `Double.pi` is legitimate in UI code.
 AGENT_REFERENCES="$(grep -rsnE '\.(claude|codex|antigravity)\b|case \.pi\b' \
   Sources/LiteIslandCore Sources/LiteIslandTransport Sources/LiteIslandBridge \
   Sources/LiteIslandChrome Sources/LiteIslandUI \

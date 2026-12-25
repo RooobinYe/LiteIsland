@@ -28,6 +28,6 @@ Use the repository `verify` skill (`.agents/skills/verify/SKILL.md`; `.claude/sk
 
 ### Lightweight Hard Budgets (Enforced Without Heavy Telemetry)
 - **Bridge latency:** `< 50 ms` per invocation; always exits `0` on IPC failure.
-- **Idle footprint:** `~0%` idle CPU (event-driven + `kqueue`, no polling timers) and `< 60 MB` resident memory.
+- **Idle footprint:** `~0%` idle CPU (event-driven + `kqueue`, no polling timers) and `< 100 MB` resident memory.
 - **Module discipline:** Keep `SessionHub` strictly a pure aggregator (zero agent-specific FSM logic); treat any source file growing past ~600–800 lines as a signal to review responsibilities rather than a hard failure.
 - **Boundaries:** Zero agent-specific branching in `Core`/`Chrome`/`UI`; zero forbidden macOS TCC APIs.

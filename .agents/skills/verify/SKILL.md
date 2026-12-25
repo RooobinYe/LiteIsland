@@ -34,7 +34,7 @@ This checks:
 Based on what you changed, actively try to break it:
 - **Provider / FSM change**: Replay both happy-path and adversarial `.jsonl` fixtures (duplicate `Stop`, out-of-order events, killed PID / `kqueue` exit, unknown/drifted JSON fields).
 - **Focus routing change**: Test with tricky paths/titles containing spaces, single/double quotes, and backslashes to verify `argv` quoting holds.
-- **UI / Onboarding / NotchChrome change**: Render visual snapshots of the affected views (collapsed, expanded, resting vs. hover, onboarding steps) to PNG and inspect the images directly to catch clipped text, broken concentric radii, or poor contrast.
+- **UI / Onboarding / NotchChrome change**: Render visual snapshots of the affected views (collapsed, expanded, resting vs. hover, onboarding steps) to PNG with `LITEISLAND_SNAPSHOT_DIR=<folder> swift test --filter VisualSnapshotTests` and inspect the images directly to catch clipped text, broken concentric radii, or poor contrast.
 
 ## 3. Report
 

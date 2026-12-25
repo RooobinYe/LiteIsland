@@ -140,9 +140,13 @@ LiteIsland/
 │   ├── LiteIslandUI/           # Pure SwiftUI views: Notch views, Onboarding, Preview fixtures (~800 LOC)
 │   ├── LiteIsland/             # App entry point, MenuBarExtra, dependency wiring (~200 LOC)
 │   └── LiteIslandBridge/       # Ultra-thin CLI bridge executable (~250 LOC)
+├── Fixtures/                   # demo.jsonl: display-only sessions for `LiteIsland --replay`
 └── Tests/
     ├── LiteIslandCoreTests/
     ├── LiteIslandTransportTests/ # Framing, socket server, capture/replay, real bridge binary
+    ├── LiteIslandChromeTests/    # Geometry, icon avoidance, edge push, collapse timing
+    ├── LiteIslandUITests/        # Markdown, view model, PNG snapshots
+    ├── LiteIslandTests/          # Fixture replay
     └── LiteIslandProvidersTests/ # Pure deterministic event-sequence tests per agent
 ```
 
@@ -154,6 +158,7 @@ LiteIsland/
 * **Provider FSM Tests**: Feed recorded `.jsonl` event sequences into each provider's pure reducer/actor and assert exact `[SessionCard]` transitions (no running agents or real filesystem needed).
 * **Transport & Focus Unit Tests**: Verify framing, truncation/oversized payload protection, drift detection, and `argv`-based `osascript` argument construction without executing real scripts.
 * **UI Previews & Replay Harness**: Every view in `LiteIslandUI` must render cleanly in SwiftUI `#Preview` using static `SessionCard` fixtures, decoupled completely from `NSPanel` and live sockets.
+* **Visual Snapshots**: `LITEISLAND_SNAPSHOT_DIR=<folder> swift test --filter VisualSnapshotTests` renders every fixture to PNG, both as plain views and inside the real (hidden) panel. It needs no Screen Recording permission.
 * **End-to-End Verification Gate (`./scripts/verify.sh` & `verify` skill)**: Every non-trivial change runs through `./scripts/verify.sh` (build, Swift Testing suite, adversarial `liteisland-bridge` latency/payload tests under `< 50 ms`, and automated architecture/security boundary checks), plus visual snapshot inspection for UI changes.
 
 ## 6. Lightweight Engineering Budgets (No Heavy Telemetry)
@@ -163,6 +168,6 @@ Rather than building a monitoring stack or benchmark suite, LiteIsland enforces 
 | Budget | Target | Why |
 | :--- | :--- | :--- |
 | **`liteisland-bridge` latency** | `< 50 ms`, always exits `0` | Hook execution must never stall or break an agent turn. |
-| **Idle CPU / Memory** | `~0%` idle CPU, `< 60 MB` RSS | Event-driven + `kqueue` liveness; proves no hidden polling loops. |
+| **Idle CPU / Memory** | `~0%` idle CPU, `< 100 MB` RSS | Event-driven + `kqueue` liveness; proves no hidden polling loops. An empty AppKit + SwiftUI app already takes about 70 MB, mostly shared system frameworks; the island peaks at about 80 MB. |
 | **File & Core Discipline** | `SessionHub` stays a pure aggregator; review responsibilities if a file passes `~600–800 LOC` | Prevents another 6,900-line `AppState` monolith without forcing artificial micro-files. |
 | **Boundary Hygiene** | `0` agent branches in `Core`/`Chrome`/`UI`; `0` forbidden TCC APIs | Enforced automatically in `./scripts/verify.sh`. |

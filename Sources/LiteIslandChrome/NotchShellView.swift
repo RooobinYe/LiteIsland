@@ -1,0 +1,106 @@
+import SwiftUI
+
+/// What the island on one display currently shows. Measurements come from `NotchShellView`.
+@MainActor @Observable
+final class NotchState {
+    var display: DisplayGeometry
+    var icons: [ClosedRange<CGFloat>] = []
+    var isExpanded = false
+
+    var collapsedWidth: CGFloat = 0
+    var contentHeight: CGFloat = 0
+
+    init(display: DisplayGeometry) {
+        self.display = display
+    }
+
+    var collapsedLayout: NotchLayout {
+        .collapsed(on: display, contentWidth: collapsedWidth, icons: icons)
+    }
+
+    var layout: NotchLayout {
+        guard isExpanded else { return collapsedLayout }
+        return .expanded(on: display, anchorX: collapsedLayout.anchorX, contentHeight: contentHeight)
+    }
+}
+
+extension Animation {
+    /// Nil when the user asked for reduced motion.
+    @MainActor static var islandExpand: Animation? { ifMotionAllowed(.spring(duration: 0.42, bounce: 0.18)) }
+    @MainActor static var islandCollapse: Animation? { ifMotionAllowed(.spring(duration: 0.38, bounce: 0)) }
+
+    @MainActor private static func ifMotionAllowed(_ animation: Animation) -> Animation? {
+        NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? nil : animation
+    }
+}
+
+private extension AnyTransition {
+    /// Fades in a beat behind the growing shape and out well ahead of the shrinking one, so
+    /// the content never rides the shape's edge.
+    @MainActor static var islandContent: AnyTransition {
+        guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return .identity }
+        return .asymmetric(
+            insertion: .opacity.combined(with: .offset(y: -6))
+                .animation(.easeOut(duration: 0.22).delay(0.05)),
+            removal: .opacity.animation(.easeOut(duration: 0.1))
+        )
+    }
+}
+
+/// Draws the island at the top center of its panel and measures the content placed in it.
+struct NotchShellView<Collapsed: View, Expanded: View>: View {
+    let state: NotchState
+    let collapsedContent: () -> Collapsed
+    let expandedContent: () -> Expanded
+    /// Called with the layout the island is settling into, not with animation frames.
+    let onLayoutChange: (NotchLayout) -> Void
+
+    var body: some View {
+        let layout = state.layout
+        VStack(spacing: 0) {
+            bar(padding: layout.barPadding)
+            if state.isExpanded {
+                expandedList
+            }
+        }
+        .frame(width: layout.size.width, height: layout.size.height, alignment: .top)
+        .clipShape(layout.shape)
+        // The only black layer. A second one, even of the same shape, doubles the antialiased
+        // edge pixels, which makes the curves look jagged.
+        .background(layout.shape.fill(.black))
+        .contentShape(Rectangle())
+        .offset(x: layout.offsetX)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        // The notch is black in light mode too.
+        .environment(\.colorScheme, .dark)
+        .onChange(of: layout, initial: true) { onLayoutChange(layout) }
+    }
+
+    private func bar(padding: CGFloat) -> some View {
+        // The stack exists even while its content is empty, so the bar keeps its height and the
+        // width is measured as zero.
+        HStack(spacing: 0) { collapsedContent() }
+            .fixedSize()
+            .onGeometryChange(for: CGFloat.self, of: \.size.width) { measured in
+                withAnimation(.islandCollapse) { state.collapsedWidth = measured }
+            }
+            .padding(.leading, padding)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(height: state.display.barHeight)
+    }
+
+    private var expandedList: some View {
+        let limit = NotchLayout.maximumSize(on: state.display)
+        return ScrollView {
+            expandedContent()
+                // The final width from the start, so text does not rewrap while expanding.
+                .frame(width: limit.width)
+                .onGeometryChange(for: CGFloat.self, of: \.size.height) { measured in
+                    withAnimation(.islandExpand) { state.contentHeight = measured }
+                }
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .frame(width: limit.width, height: min(state.contentHeight, limit.height - state.display.barHeight))
+        .transition(.islandContent)
+    }
+}

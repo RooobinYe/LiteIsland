@@ -21,9 +21,19 @@ let package = Package(
             dependencies: ["LiteIslandCore"],
             path: "Sources/LiteIslandTransport"
         ),
+        .target(
+            // Deliberately without dependencies: the notch shell knows nothing about sessions.
+            name: "LiteIslandChrome",
+            path: "Sources/LiteIslandChrome"
+        ),
+        .target(
+            name: "LiteIslandUI",
+            dependencies: ["LiteIslandCore"],
+            path: "Sources/LiteIslandUI"
+        ),
         .executableTarget(
             name: "LiteIsland",
-            dependencies: ["LiteIslandCore"],
+            dependencies: ["LiteIslandCore", "LiteIslandTransport", "LiteIslandChrome", "LiteIslandUI"],
             path: "Sources/LiteIsland"
         ),
         .executableTarget(
@@ -41,6 +51,22 @@ let package = Package(
             // LiteIslandBridge is listed so the real binary is built before the integration tests run it.
             dependencies: ["LiteIslandCore", "LiteIslandTransport", "LiteIslandBridge"],
             path: "Tests/LiteIslandTransportTests"
+        ),
+        .testTarget(
+            name: "LiteIslandChromeTests",
+            dependencies: ["LiteIslandChrome"],
+            path: "Tests/LiteIslandChromeTests"
+        ),
+        .testTarget(
+            name: "LiteIslandUITests",
+            // LiteIslandChrome is needed to render snapshots inside the real notch shape.
+            dependencies: ["LiteIslandCore", "LiteIslandChrome", "LiteIslandUI"],
+            path: "Tests/LiteIslandUITests"
+        ),
+        .testTarget(
+            name: "LiteIslandTests",
+            dependencies: ["LiteIsland", "LiteIslandCore"],
+            path: "Tests/LiteIslandTests"
         ),
     ]
 )
