@@ -67,8 +67,6 @@ private final class IslandTrackingView: NSView {
 /// The island on a single display.
 @MainActor
 final class NotchPanel<Collapsed: View, Expanded: View> {
-    /// Long enough that slipping off the island and straight back does not close it.
-    private static var collapseDelay: Duration { .milliseconds(150) }
     /// The pointer stops on the top pixel row, which can land at 0 or 1 depending on rounding.
     private static var edgeBand: CGFloat { 2 }
 
@@ -76,7 +74,6 @@ final class NotchPanel<Collapsed: View, Expanded: View> {
     private let window = IslandWindow()
     private let trackingView = IslandTrackingView()
     private var isPointerAtEdge = false
-    private var pendingCollapse: Task<Void, Never>?
     /// In global AppKit coordinates. Replaced in tests.
     private let pointerLocation: () -> CGPoint
 
@@ -116,7 +113,6 @@ final class NotchPanel<Collapsed: View, Expanded: View> {
     }
 
     func close() {
-        pendingCollapse?.cancel()
         window.close()
     }
 
@@ -135,8 +131,6 @@ final class NotchPanel<Collapsed: View, Expanded: View> {
     }
 
     func collapse() {
-        pendingCollapse?.cancel()
-        pendingCollapse = nil
         guard state.isExpanded else { return }
         withAnimation(.islandCollapse) { state.isExpanded = false }
         if window.isKeyWindow {
@@ -152,8 +146,6 @@ final class NotchPanel<Collapsed: View, Expanded: View> {
     /// the way to the menu bar does nothing.
     /// - Parameter location: In global AppKit coordinates.
     func pointerMoved(to location: CGPoint) {
-        pendingCollapse?.cancel()
-        pendingCollapse = nil
         let wasAtEdge = isPointerAtEdge
         isPointerAtEdge = state.display.frame.maxY - location.y < Self.edgeBand
         if isPointerAtEdge, !wasAtEdge { expand() }
@@ -161,12 +153,7 @@ final class NotchPanel<Collapsed: View, Expanded: View> {
 
     func pointerExited() {
         isPointerAtEdge = false
-        guard state.isExpanded, pendingCollapse == nil else { return }
-        pendingCollapse = Task { [weak self] in
-            try? await Task.sleep(for: Self.collapseDelay)
-            guard !Task.isCancelled else { return }
-            self?.collapse()
-        }
+        collapse()
     }
 
     // MARK: - Layout

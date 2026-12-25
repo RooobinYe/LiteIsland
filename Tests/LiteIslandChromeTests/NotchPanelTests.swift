@@ -16,16 +16,14 @@ struct NotchPanelTests {
         expandedContent: { EmptyView() }
     )
 
-    @Test("expands on reaching the edge and collapses shortly after the pointer leaves")
-    func pushAndLeave() async throws {
+    @Test("expands on reaching the edge and collapses as soon as the pointer leaves")
+    func pushAndLeave() {
         panel.pointerMoved(to: CGPoint(x: 756, y: 960))
         #expect(!panel.state.isExpanded)
         panel.pointerMoved(to: CGPoint(x: 756, y: 982))
         #expect(panel.state.isExpanded)
 
         panel.pointerExited()
-        #expect(panel.state.isExpanded)
-        try await Task.sleep(for: .milliseconds(600))
         #expect(!panel.state.isExpanded)
     }
 
@@ -41,12 +39,12 @@ struct NotchPanelTests {
         #expect(panel.state.isExpanded)
     }
 
-    @Test("stays open when the pointer slips off and straight back")
-    func slipOff() async throws {
-        panel.expand()
-        panel.pointerExited()
-        panel.pointerMoved(to: CGPoint(x: 756, y: 900))
+    @Test("stays open while the pointer moves around inside")
+    func movingInside() async throws {
+        panel.pointerMoved(to: CGPoint(x: 756, y: 982))
+        // Expanding replaces the tracking area under the pointer, which must not count as leaving.
         try await Task.sleep(for: .milliseconds(600))
+        panel.pointerMoved(to: CGPoint(x: 700, y: 900))
         #expect(panel.state.isExpanded)
     }
 }
