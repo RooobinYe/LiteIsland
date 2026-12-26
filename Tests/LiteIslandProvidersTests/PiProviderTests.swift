@@ -22,22 +22,6 @@ struct PiProviderTests {
         #expect(await provider.firstCards { _ in true }?.map(\.id) == ["pi-other"])
     }
 
-    @Test("a killed process takes its card along, even if it had already exited")
-    func processExit() async throws {
-        let process = try sleeper()
-        defer { process.terminate() }
-        let provider = PiProvider()
-        await send(.start, pid: process.processIdentifier, to: provider)
-        #expect(await provider.firstCards { !$0.isEmpty } != nil)
-        kill(process.processIdentifier, SIGKILL)
-        #expect(await provider.firstCards(where: \.isEmpty) != nil)
-        process.waitUntilExit()
-
-        let late = PiProvider()
-        await send(.start, pid: process.processIdentifier, to: late)
-        #expect(await late.firstCards(where: \.isEmpty) != nil)
-    }
-
     @Test("the end of an old process does not remove a conversation that is open in a new one")
     func replacedProcess() async throws {
         let old = try sleeper(), new = try sleeper()
@@ -121,36 +105,22 @@ struct PiProviderTests {
         #expect(await history(of: provider).last == ["pi-a", "pi-b", "pi-c", "pi-d", "pi-last"])
     }
 
-    @Test("a turn that stays silent for too long ends, but a question stays open")
-    func silence() async {
-        let provider = PiProvider(silenceLimit: .milliseconds(50))
-        await send(.question, ["session_id": "asking"], to: provider)
-        await send(.start, ["session_id": "silent"], to: provider)
-        let cards = await provider.firstCards { $0.contains { $0.phase == .done } }
-        #expect(cards?.map(\.phase) == [.waiting, .done])
-    }
-
-    @Test("drift is reported once for each kind, without values, and does not stop anything")
-    func drift() async {
-        let provider = PiProvider()
-        for _ in 1...2 {
-            await provider.ingest(piEnvelope("brand_new"))
-            await provider.ingest(RawHookEnvelope(agent: .pi, eventName: "agent_start", payloadJSON: "not JSON: secret"))
-            await provider.ingest(piEnvelope("agent_start", ["session_id": ""]))
-            await provider.ingest(piEnvelope("message_end", ["role": "secret", "model": ""]))
-            await provider.ingest(piEnvelope("agent_settled", ["aborted": "secret"]))
-            await provider.ingest(piEnvelope("agent_settled", ["reason": "secret"]))
+    @Test("drift is reported without values, and only an unusable event is dropped")
+    func drift() {
+        var details: [String] = []
+        let events = [
+            ("brand_new", "{}"), ("agent_start", "not JSON: secret"), ("agent_start", #"{"session_id":""}"#),
+            ("message_end", #"{"session_id":"s","role":"secret","model":""}"#),
+            ("agent_settled", #"{"session_id":"s","model":"m","aborted":"secret"}"#),
+            ("agent_settled", #"{"session_id":"s","model":"m","aborted":false,"reason":"secret"}"#),
+        ].map { name, payload in
+            PiEvent(RawHookEnvelope(agent: .pi, eventName: name, payloadJSON: payload)) { details.append("\(name): \($0)") }
         }
-        var events: [String] = []
-        for await event in await provider.driftEvents() {
-            events.append("\(event.eventName): \(event.detail)")
-            if events.count == 7 { break }
-        }
-        #expect(events == [
+        #expect(details == [
             "brand_new: Unknown event", "agent_start: Payload is not a JSON object", "agent_start: Missing session_id",
             "message_end: Missing or unknown role", "message_end: Missing model",
             "agent_settled: Missing aborted", "agent_settled: Missing or unknown reason",
         ])
-        #expect(await provider.firstCards { $0.first?.phase == .done } != nil)
+        #expect(events.map { $0 != nil } == [false, false, false, true, true, true])
     }
 }

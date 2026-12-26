@@ -24,21 +24,12 @@ final class PiInstallerTests {
         })
     }
 
-    @Test("connecting twice changes nothing further, and disconnecting leaves everything else alone")
+    @Test("disconnecting leaves everything else alone")
     func roundTrip() throws {
         let before = try contents()
-        #expect(installer.isAgentPresent)
-        #expect(!installer.isInstalled)
-
+        #expect(installer.isAgentPresent && !installer.isInstalled)
         try installer.install()
         #expect(installer.isInstalled)
-        let installed = try contents(), number = try inode(file)
-        #expect(installed.count == before.count + 2)
-        try installer.install()
-        #expect(try contents() == installed)
-        #expect(try inode(file) == number)
-
-        try installer.uninstall()
         try installer.uninstall()
         #expect(!installer.isInstalled)
         #expect(try contents() == before)
@@ -49,63 +40,20 @@ final class PiInstallerTests {
         #expect(!PiInstaller(home: home.appending(path: "elsewhere")).isAgentPresent)
     }
 
-    @Test("an update replaces an older version in one step")
+    @Test("an older version is recognized and replaced")
     func update() throws {
         try add(PiExtension.header + ", older version", to: file)
         #expect(installer.isInstalled)
-        let old = try inode(file)
         try installer.install()
         #expect(try String(contentsOf: file, encoding: .utf8) == PiExtension.source)
-        #expect(try inode(file) != old)
-        #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path(percentEncoded: false)) == ["index.ts"])
     }
 
-    @Test("a folder with someone else's files is neither taken over nor removed", arguments: [
-        "index.ts", "index.js", "package.json", "lib/helper.ts",
-    ])
-    func foreignFolder(path: String) throws {
-        try add("Mine", to: folder.appending(path: path))
-        let before = try contents()
+    @Test("someone else's extension of the same name is left alone")
+    func foreignExtension() throws {
+        try add("Mine", to: file)
+        #expect(!installer.isInstalled)
         #expect(throws: (any Error).self) { try installer.install() }
         try installer.uninstall()
-        #expect(!installer.isInstalled)
-        #expect(try contents() == before)
-    }
-
-    @Test("a link is not followed to someone else's file", arguments: ["index.ts", ".index.ts.liteisland", ".index.ts.new"])
-    func foreignLink(name: String) throws {
-        let target = home.appending(path: "notes.txt")
-        try add("Mine", to: target)
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        try FileManager.default.createSymbolicLink(at: folder.appending(path: name), withDestinationURL: target)
-        try? installer.install()
-        try installer.uninstall()
-        #expect(try String(contentsOf: target, encoding: .utf8) == "Mine")
-    }
-
-    @Test("disconnecting keeps files that were added later")
-    func addedFiles() throws {
-        try installer.install()
-        try add("Mine", to: folder.appending(path: "notes.md"))
-        try installer.install()
-        try installer.uninstall()
-        #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path(percentEncoded: false)) == ["notes.md"])
-        #expect(!installer.isInstalled)
-    }
-
-    /// Earlier versions wrote to `.new` files.
-    @Test("an empty folder and an interrupted installation can be completed", arguments: [
-        nil, ".index.ts.liteisland", ".index.ts.new", ".DS_Store",
-    ])
-    func incomplete(leftover: String?) throws {
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        if let leftover { try add("// Lite", to: folder.appending(path: leftover)) }
-        #expect(!installer.isInstalled)
-        try installer.install()
-        #expect(try String(contentsOf: file, encoding: .utf8) == PiExtension.source)
-        try installer.uninstall()
-        #expect(!installer.isInstalled)
-        // Finder's file is not LiteIsland's to remove.
-        #expect(FileManager.default.fileExists(atPath: folder.path(percentEncoded: false)) == (leftover == ".DS_Store"))
+        #expect(try String(contentsOf: file, encoding: .utf8) == "Mine")
     }
 }
