@@ -17,10 +17,10 @@ final class IslandCoordinator {
     private static let noticeDuration = Duration.seconds(8)
 
     private let hub = SessionHub()
-    private let viewModel = IslandViewModel()
+    let viewModel = IslandViewModel()
     private let focusRouter = FocusRouter()
     private var notch: NotchPanelController<CollapsedNotchView, ExpandedSessionListView, FinishedSessionView>?
-    private var transport: HookTransport?
+    private(set) var transport: HookTransport?
     private(set) var isCapturing = false
     /// Signs that an agent has changed its hooks since LiteIsland was built.
     private(set) var drift: [SchemaDriftEvent] = []
@@ -34,9 +34,7 @@ final class IslandCoordinator {
     /// - Parameter fixture: Events to replay instead of listening for live ones.
     func start(replaying fixture: URL?) {
         showIsland()
-        let providers: [any SessionProvider] = fixture == nil
-            ? [ClaudeProvider(), CodexProvider(), AntigravityProvider(), PiProvider()]
-            : AgentKind.allCases.map(FixtureProvider.init)
+        let providers = fixture == nil ? Self.liveProviders() : AgentKind.allCases.map(FixtureProvider.init)
         if fixture == nil { connections.refresh() }
         Task {
             await connect(providers)
@@ -48,6 +46,10 @@ final class IslandCoordinator {
             }
         }
         if fixture == nil, !SetupController.isCompleted { showSetup() }
+    }
+
+    static func liveProviders() -> [any SessionProvider] {
+        [ClaudeProvider(), CodexProvider(), AntigravityProvider(), PiProvider()]
     }
 
     func showSetup() { setup.show() }
@@ -79,8 +81,8 @@ final class IslandCoordinator {
         }
         self.notch = notch
 
-        Task { [viewModel, hub] in
-            await viewModel.follow(hub.stream().droppingRested()) { card in
+        Task { [viewModel] in
+            await followSessions { card in
                 // The first session of all may be the one that has just finished.
                 notch.isPresented = true
                 notch.showNotice(for: Self.noticeDuration) { viewModel.notice = card }
@@ -113,7 +115,11 @@ final class IslandCoordinator {
         }
     }
 
-    private func connect(_ providers: [any SessionProvider]) async {
+    func followSessions(onFinish: (SessionCard) -> Void) async {
+        await viewModel.follow(hub.stream().droppingRested(), onFinish: onFinish)
+    }
+
+    func connect(_ providers: [any SessionProvider]) async {
         for provider in providers {
             let snapshots = await provider.snapshots()
             let driftEvents = await provider.driftEvents()
@@ -128,8 +134,8 @@ final class IslandCoordinator {
         }
     }
 
-    private func listen(with router: EventRouter) async {
-        let transport = HookTransport(router: router)
+    func listen(with router: EventRouter, at socketPath: String = HookWire.defaultSocketPath) async {
+        let transport = HookTransport(router: router, socketPath: socketPath)
         do {
             try await transport.start()
             // Without a running transport there is nothing to capture.

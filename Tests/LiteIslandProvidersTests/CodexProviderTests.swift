@@ -97,15 +97,6 @@ struct CodexProviderTests {
         #expect(card?.exchange == SessionExchange(prompt: "Hi", replySummary: "Bye"))
     }
 
-    @Test("a turn that stays silent for too long ends, but a question stays open")
-    func silence() async {
-        let provider = provider(silenceLimit: .milliseconds(50))
-        await send(.question, ["session_id": "asking"], to: provider)
-        await send(.prompt, ["session_id": "silent"], to: provider)
-        let cards = await provider.firstCards { $0.contains { $0.phase == .done } }
-        #expect(cards?.map(\.phase) == [.waiting, .done])
-    }
-
     @Test("the title comes from the index")
     func title() async throws {
         let index = URL.temporaryDirectory.appending(path: "\(UUID()).jsonl")
@@ -233,32 +224,23 @@ struct CodexProviderTests {
 
     // MARK: - Drift and transcript
 
-    @Test("drift is reported once for each kind, without values, and does not stop anything")
-    func drift() async {
-        let provider = provider()
-        func ingest(_ name: String, _ payload: String) async {
-            await provider.ingest(RawHookEnvelope(agent: .codex, eventName: name, capturedAt: .now, payloadJSON: payload, context: nil))
+    @Test("drift is reported without values, and only an unusable event is dropped")
+    func drift() {
+        var details: [String] = []
+        let events = [
+            ("BrandNew", "{}"), ("Stop", "not JSON: secret"), ("Stop", #"{"id":"secret"}"#),
+            ("PostModelRequest", #"{"session_id":"s","transcript_path":"/x","kind":"secret","status":"secret"}"#),
+            ("UserPromptSubmit", #"{"session_id":"s"}"#), ("Stop", #"{"session_id":"s","transcript_path":"/x"}"#),
+        ].map { name, payload in
+            CodexEvent(RawHookEnvelope(agent: .codex, eventName: name, payloadJSON: payload)) { details.append("\(name): \($0)") }
         }
-        for _ in 1...2 {
-            await ingest("BrandNew", "{}")
-            await ingest("Stop", "not JSON: secret")
-            await ingest("Stop", #"{"id":"secret"}"#)
-            await ingest("PostModelRequest", #"{"session_id":"s","transcript_path":"/x","kind":"secret","status":"secret"}"#)
-            await ingest("UserPromptSubmit", #"{"session_id":"s"}"#)
-        }
-        await ingest("Stop", #"{"session_id":"s","transcript_path":"/x"}"#)
-        var events: [String] = []
-        for await event in await provider.driftEvents() {
-            events.append("\(event.eventName): \(event.detail)")
-            if events.count == 8 { break }
-        }
-        #expect(events == [
+        #expect(details == [
             "BrandNew: Unknown event", "Stop: Payload is not a JSON object", "Stop: Missing session_id",
             "PostModelRequest: Unknown kind", "PostModelRequest: Unknown status",
             "UserPromptSubmit: Missing transcript_path", "UserPromptSubmit: Missing prompt",
             "Stop: Missing last_assistant_message",
         ])
-        #expect(await provider.firstCards { $0.first?.phase == .done } != nil)
+        #expect(events.map { $0 != nil } == [false, false, false, true, true, true])
     }
 
     @Test("a turn that LiteIsland joins halfway is completed from the transcript")

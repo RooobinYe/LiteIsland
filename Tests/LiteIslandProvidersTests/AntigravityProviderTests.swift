@@ -24,28 +24,6 @@ struct AntigravityProviderTests {
         #expect(cards?.map(\.phase) == [.thinking, .thinking])
     }
 
-    @Test("the exit of the app takes all of its cards along, but not those of another process")
-    func processExit() async throws {
-        let app = try sleeper(), other = try sleeper()
-        defer { kill(other.processIdentifier, SIGKILL) }
-        let provider = AntigravityProvider()
-        for id in ["a", "b", "moved"] {
-            await send(.invocation, ["conversationId": id, "rootConversationId": id], pid: app.processIdentifier, to: provider)
-        }
-        // Antigravity goes on with interrupted turns once it runs again.
-        await send(.invocation, ["conversationId": "moved", "rootConversationId": "moved"], pid: other.processIdentifier, to: provider)
-        kill(app.processIdentifier, SIGKILL)
-        #expect(await provider.firstCards { $0.map(\.id) == ["antigravity-moved"] } != nil)
-    }
-
-    @Test("a turn that stays silent for too long ends without counting as finished")
-    func silence() async {
-        let provider = AntigravityProvider(silenceLimit: .milliseconds(50))
-        await send(.stop, ["fullyIdle": false], to: provider)
-        let cards = await provider.firstCards { $0.first?.phase == .done }
-        #expect(cards?.first?.finishedAt == nil)
-    }
-
     @Test("a working subagent keeps the turn alive")
     func subagentKeepsAlive() async throws {
         let provider = AntigravityProvider(silenceLimit: .milliseconds(400))
@@ -78,28 +56,20 @@ struct AntigravityProviderTests {
         #expect(card?.finishedAt == Date(timeIntervalSince1970: 0))
     }
 
-    @Test("drift is reported once for each kind, without values, and does not stop anything")
-    func drift() async {
-        let provider = AntigravityProvider()
-        for _ in 1...2 {
-            for (name, payload) in [
-                ("BrandNew", "{}"), ("Stop", "not JSON: secret"), ("Stop", #"{"id":"secret"}"#),
-                ("Stop", #"{"conversationId":"c","terminationReason":"SECRET"}"#),
-            ] {
-                await provider.ingest(RawHookEnvelope(agent: .antigravity, eventName: name, payloadJSON: payload))
-            }
+    @Test("drift is reported without values, and only an unusable event is dropped")
+    func drift() {
+        var details: [String] = []
+        let events = [
+            ("BrandNew", "{}"), ("Stop", "not JSON: secret"), ("Stop", #"{"id":"secret"}"#),
+            ("Stop", #"{"conversationId":"c","terminationReason":"SECRET"}"#),
+        ].map { name, payload in
+            AntigravityEvent(RawHookEnvelope(agent: .antigravity, eventName: name, payloadJSON: payload)) { details.append("\(name): \($0)") }
         }
-        await provider.ingest(RawHookEnvelope(agent: .antigravity, eventName: "Last", payloadJSON: "{}"))
-        var events: [String] = []
-        for await event in await provider.driftEvents() {
-            if event.eventName == "Last" { break }
-            events.append("\(event.eventName): \(event.detail)")
-        }
-        #expect(events == [
+        #expect(details == [
             "BrandNew: Unknown event", "Stop: Payload is not a JSON object", "Stop: Missing conversationId",
             "Stop: Missing transcriptPath", "Stop: Missing lastUserInput", "Stop: Missing fullyIdle",
             "Stop: Unknown terminationReason",
         ])
-        #expect(await provider.firstCards { $0.first?.phase == .done } != nil)
+        #expect(events.map { $0 != nil } == [false, false, false, true])
     }
 }

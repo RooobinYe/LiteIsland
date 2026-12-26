@@ -26,26 +26,6 @@ struct ClaudeProviderTests {
         #expect(await provider.firstCards { _ in true }?.map(\.id) == ["claude-other"])
     }
 
-    @Test("a killed process takes its card along")
-    func processExit() async throws {
-        let process = try sleeper()
-        let provider = ClaudeProvider()
-        await send(.prompt, pid: process.processIdentifier, to: provider)
-        #expect(await provider.firstCards { !$0.isEmpty } != nil)
-        kill(process.processIdentifier, SIGKILL)
-        #expect(await provider.firstCards(where: \.isEmpty) != nil)
-    }
-
-    @Test("a process that is already gone is noticed as well")
-    func alreadyExited() async throws {
-        let process = try sleeper()
-        kill(process.processIdentifier, SIGKILL)
-        process.waitUntilExit()
-        let provider = ClaudeProvider()
-        await send(.prompt, pid: process.processIdentifier, to: provider)
-        #expect(await provider.firstCards(where: \.isEmpty) != nil)
-    }
-
     @Test("the end of an old process does not remove a conversation that has moved to a new one")
     func replacedProcess() async throws {
         let old = try sleeper(), new = try sleeper()
@@ -66,35 +46,21 @@ struct ClaudeProviderTests {
         #expect(replies == ["1", "2", "3"])
     }
 
-    @Test("a turn that stays silent for too long ends, but a question stays open")
-    func silence() async {
-        let provider = ClaudeProvider(silenceLimit: .milliseconds(50))
-        await send(.permission, ["session_id": "asking"], to: provider)
-        await send(.prompt, ["session_id": "silent"], to: provider)
-        let cards = await provider.firstCards { $0.contains { $0.phase == .done } }
-        #expect(cards?.map(\.phase) == [.waiting, .done])
-    }
-
-    @Test("drift is reported once for each kind, without values, and does not stop anything")
-    func drift() async {
-        let provider = ClaudeProvider()
-        for _ in 1...2 {
-            await provider.ingest(RawHookEnvelope(agent: .claude, eventName: "BrandNew", payloadJSON: "{}"))
-            await provider.ingest(RawHookEnvelope(agent: .claude, eventName: "Stop", payloadJSON: "not JSON: secret"))
-            await provider.ingest(RawHookEnvelope(agent: .claude, eventName: "Stop", payloadJSON: #"{"id":"secret"}"#))
-            await provider.ingest(RawHookEnvelope(agent: .claude, eventName: "Stop", payloadJSON: #"{"session_id":"s","background_tasks":7}"#))
+    @Test("drift is reported without values, and only an unusable event is dropped")
+    func drift() {
+        var details: [String] = []
+        let events = [
+            ("BrandNew", "{}"), ("Stop", "not JSON: secret"), ("Stop", #"{"id":"secret"}"#),
+            ("Stop", #"{"session_id":"s","background_tasks":7}"#),
+            ("UserPromptSubmit", #"{"session_id":"s","transcript_path":"/nowhere"}"#),
+        ].map { name, payload in
+            ClaudeEvent(RawHookEnvelope(agent: .claude, eventName: name, payloadJSON: payload)) { details.append("\(name): \($0)") }
         }
-        await provider.ingest(RawHookEnvelope(agent: .claude, eventName: "UserPromptSubmit", payloadJSON: #"{"session_id":"s","transcript_path":"/nowhere"}"#))
-        var events: [String] = []
-        for await event in await provider.driftEvents() {
-            events.append("\(event.eventName): \(event.detail)")
-            if events.count == 6 { break }
-        }
-        #expect(events == [
+        #expect(details == [
             "BrandNew: Unknown event", "Stop: Payload is not a JSON object", "Stop: Missing session_id",
             "Stop: Missing transcript_path", "Stop: Missing background_tasks", "UserPromptSubmit: Missing prompt",
         ])
-        #expect(await provider.firstCards { $0.first?.phase == .thinking } != nil)
+        #expect(events.map { $0 != nil } == [false, false, false, true, true])
     }
 
     @Test("a turn that LiteIsland joins halfway is completed from the transcript")

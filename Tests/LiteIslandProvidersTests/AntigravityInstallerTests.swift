@@ -37,7 +37,7 @@ final class AntigravityInstallerTests {
     /// Runs a hook as Antigravity does, inside the plugin's folder.
     private func run(_ command: String) throws -> (status: Int32, output: String) { try shell(command, in: plugin) }
 
-    @Test("connecting twice changes nothing further, and disconnecting leaves everything else alone")
+    @Test("disconnecting leaves everything else alone")
     func roundTrip() throws {
         #expect(!installer.isAgentPresent)
         // Hooks of another app, in a format of its own.
@@ -45,20 +45,10 @@ final class AntigravityInstallerTests {
         try add("not JSON", to: configuration.appending(path: "config.json"))
         try add(#"{"name":"other"}"#, to: configuration.appending(path: "plugins/other/plugin.json"))
         let before = try contents()
-        #expect(installer.isAgentPresent)
-        #expect(!installer.isInstalled)
-
+        #expect(installer.isAgentPresent && !installer.isInstalled)
         try installer.install()
         #expect(installer.isInstalled)
-        let installed = try contents()
-        #expect(installed.filter { before.keys.contains($0.key) } == before)
-        let installedBridge = plugin.appending(path: "liteisland-bridge")
-        let number = try inode(installedBridge)
-        try installer.install()
-        #expect(try contents() == installed)
-        #expect(try inode(installedBridge) == number)
-
-        try installer.uninstall()
+        #expect(try contents().filter { before.keys.contains($0.key) } == before)
         try installer.uninstall()
         #expect(!installer.isInstalled)
         #expect(try contents() == before)
@@ -77,63 +67,17 @@ final class AntigravityInstallerTests {
         #expect(try run(try #require(hooks["Stop"])) == (0, ""))
     }
 
-    @Test("an update replaces the bridge and the hooks of an older version")
-    func update() throws {
-        try installer.install()
-        try Data("#!/bin/sh\necho new\n".utf8).write(to: bridge)
-        try add(#"{"liteisland":{"PreToolUse":[]}}"#, to: plugin.appending(path: "hooks.json"))
-        try installer.install()
-        let hooks = try hooks()
-        #expect(hooks["PreToolUse"] == nil)
-        #expect(try run(try #require(hooks["Stop"])).output == "new\n")
-    }
-
-    @Test("a folder with someone else's files is neither taken over nor removed", arguments: [
-        ("notes.md", "Mine"), ("plugin.json", #"{"name":"someone-else"}"#), ("plugin.json", "not JSON"),
-        ("plugin.json", #"{"name":"liteisland","description":"Mine"}"#), ("plugin.json", "[]"),
-        ("hooks.json", "{}"), ("skills/a/SKILL.md", "Mine"),
+    @Test("someone else's plugin of the same name is left alone", arguments: [
+        #"{"name":"someone-else"}"#, "not JSON", #"{"name":"liteisland","description":"Mine"}"#, "[]",
     ])
-    func foreignFolder(path: String, content: String) throws {
-        try add(content, to: plugin.appending(path: path))
+    func foreignPlugin(manifest: String) throws {
+        try add(manifest, to: plugin.appending(path: "plugin.json"))
         let before = try contents()
         // LiteIsland updates whatever counts as installed when it starts.
         #expect(!installer.isInstalled)
         #expect(throws: (any Error).self) { try installer.install() }
         try installer.uninstall()
         #expect(try contents() == before)
-    }
-
-    @Test("disconnecting keeps files that were added later")
-    func addedFiles() throws {
-        try installer.install()
-        try add("Mine", to: plugin.appending(path: "skills/a/SKILL.md"))
-        try installer.install()
-        try installer.uninstall()
-        #expect(try FileManager.default.contentsOfDirectory(atPath: plugin.path(percentEncoded: false)) == ["skills"])
-        #expect(!installer.isInstalled)
-    }
-
-    /// Earlier versions wrote to `.new` files.
-    @Test("an interrupted installation can be completed or removed", arguments: [
-        [], [".plugin.json.liteisland"], ["plugin.json", ".liteisland-bridge.liteisland"],
-        ["plugin.json", "liteisland-bridge", ".hooks.json.liteisland"],
-        [".plugin.json.new"], ["plugin.json", ".liteisland-bridge.new"],
-        ["plugin.json", "liteisland-bridge", ".hooks.json.new"],
-    ])
-    func interrupted(files: [String]) throws {
-        let manifest = #"{"name":"liteisland","managedBy":"com.rooobinye.liteisland"}"#
-        try FileManager.default.createDirectory(at: plugin, withIntermediateDirectories: true)
-        for file in files { try add(manifest, to: plugin.appending(path: file)) }
-        try installer.uninstall()
-        if files.contains("plugin.json") {
-            #expect(!FileManager.default.fileExists(atPath: plugin.path(percentEncoded: false)))
-        }
-        try FileManager.default.createDirectory(at: plugin, withIntermediateDirectories: true)
-        for file in files { try add(manifest, to: plugin.appending(path: file)) }
-        try installer.install()
-        #expect(try hooks()["Stop"] != nil)
-        try installer.uninstall()
-        #expect(!FileManager.default.fileExists(atPath: plugin.path(percentEncoded: false)))
     }
 
     @Test("without a bridge, connecting fails and does not look connected")

@@ -90,7 +90,7 @@ let package = Package(
         ),
         .testTarget(
             name: "LiteIslandTests",
-            dependencies: ["LiteIsland", "LiteIslandCore"],
+            dependencies: ["LiteIsland", "LiteIslandCore", "LiteIslandTransport", "LiteIslandUI"],
             path: "Tests/LiteIslandTests"
         ),
     ]

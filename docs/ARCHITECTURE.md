@@ -166,7 +166,7 @@ LiteIsland/
     ├── LiteIslandFocusTests/     # Command construction, routing order, fallbacks
     ├── LiteIslandChromeTests/    # Geometry, icon avoidance, edge push, collapse timing
     ├── LiteIslandUITests/        # Markdown, view model, PNG snapshots
-    ├── LiteIslandTests/          # Fixture replay, System Settings guide
+    ├── LiteIslandTests/          # Hook-to-island pipeline, fixture replay, System Settings guide
     └── LiteIslandProvidersTests/ # Pure deterministic event-sequence tests per agent
 ```
 
@@ -175,6 +175,7 @@ LiteIsland/
 ## 5. Testing Strategy
 
 * **Swift Testing (`import Testing`)** across all unit tests.
+* **Add a test only for** recorded agent behavior, a fixed bug, a risk to user data, or a security boundary. Test shared logic once.
 * **Provider FSM Tests**: Feed recorded `.jsonl` event sequences into each provider's pure reducer/actor and assert exact `[SessionCard]` transitions (no running agents or real filesystem needed).
 * **Transport & Focus Unit Tests**: Verify framing, truncation/oversized payload protection, drift detection, and `argv`-based `osascript` argument construction without executing real scripts.
 * **UI Previews & Replay Harness**: Every view in `LiteIslandUI` must render cleanly in SwiftUI `#Preview` using static `SessionCard` fixtures, decoupled completely from `NSPanel` and live sockets.
