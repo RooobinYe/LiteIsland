@@ -4,7 +4,7 @@ extension AttributedString {
     /// A prompt, which is a single line. Only its inline Markdown counts, and links are plain text.
     init(prompt: String) {
         let options = MarkdownParsingOptions(interpretedSyntax: .inlineOnlyPreservingWhitespace)
-        self = (try? AttributedString(markdown: prompt, options: options)) ?? AttributedString(prompt)
+        self = (try? AttributedString(preservingLiteralsIn: prompt, options: options)) ?? AttributedString(prompt)
         self.link = nil
         self.imageURL = nil
     }

@@ -112,6 +112,29 @@ struct NotchPanelTests {
         #expect(panel.frame != frame)
     }
 
+    @Test("keeps the list centered when the system always shows scroll bars")
+    func permanentScrollBars() async throws {
+        var list = CGRect.zero
+        let panel = NotchPanel(
+            display: panel.state.display,
+            pointerLocation: { CGPoint(x: 756, y: 982) },
+            collapsedContent: { EmptyView() },
+            expandedContent: {
+                Color.clear.frame(height: 2_000)
+                    .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }) { list = $0 }
+            },
+            noticeContent: { EmptyView() }
+        )
+        defer { panel.close() }
+        panel.expand()
+        try await Task.sleep(for: .milliseconds(500))
+        let scrollView = try #require(panel.contentView.firstDescendant(of: NSScrollView.self))
+        scrollView.scrollerStyle = .legacy
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(list.width > 0)
+        #expect(list.midX == panel.frame.width / 2)
+    }
+
     private func panel(pointer: @escaping () -> CGPoint) -> NotchPanel<EmptyView, EmptyView, Color> {
         NotchPanel(
             display: panel.state.display, pointerLocation: pointer,
@@ -188,5 +211,11 @@ struct NotchPanelTests {
         try await Task.sleep(for: .milliseconds(600))
         panel.pointerMoved(to: CGPoint(x: 700, y: 900))
         #expect(panel.state.isExpanded)
+    }
+}
+
+private extension NSView {
+    func firstDescendant<View: NSView>(of type: View.Type) -> View? {
+        subviews.lazy.compactMap { $0 as? View ?? $0.firstDescendant(of: type) }.first
     }
 }

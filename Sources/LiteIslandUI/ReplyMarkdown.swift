@@ -121,7 +121,7 @@ struct ReplyMarkdown: Equatable {
 
     private static func parse(_ source: String) -> [Block] {
         guard var document = try? AttributedString(
-            markdown: source,
+            preservingLiteralsIn: source,
             options: .init(interpretedSyntax: .full, failurePolicy: .returnPartiallyParsedIfPossible)
         ) else { return [.text(AttributedString(source))] }
         document.link = nil

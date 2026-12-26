@@ -116,6 +116,8 @@ struct NotchShellView<Collapsed: View, Expanded: View, Notice: View>: View {
                 }
         }
         .scrollBounceBehavior(.basedOnSize)
+        // Permanent scroll bars take up width, which shifts the content. `.hidden` does not prevent it.
+        .scrollIndicators(.never)
         .frame(width: limit.width, height: min(state.contentHeight, limit.height - state.display.barHeight))
         .transition(.islandContent)
     }

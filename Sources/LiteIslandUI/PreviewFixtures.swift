@@ -29,8 +29,8 @@ enum PreviewFixtures {
         ),
         card(
             3, "dotfiles", model: "sonnet-5.6", .done,
-            prompt: "Clean up my zsh startup",
-            reply: "Startup went from 480 ms to 90 ms."
+            prompt: "Clean up ~/.zshrc and ~/.config/zsh/*.zsh",
+            reply: "Startup went from 450~480 ms to **90 ms**."
         ),
     ]
 
