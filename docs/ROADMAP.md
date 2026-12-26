@@ -118,6 +118,7 @@ The **Known inputs** below were learned from `CodeIsland` and from inspecting li
   - The payload has `conversationId`, `lastUserInput`, `modelName`, `cwd`, and `workspacePaths`, but no reply. The transcript already has it when `Stop` fires. `lastUserInput` is empty for an image alone, and a turn that Antigravity starts by itself repeats the input before it.
   - `Stop` carries `fullyIdle: false` while a command, timer, or subagent runs in the background, whose end wakes the agent up again. A subagent is a conversation of its own whose `rootConversationId` names the visible one.
   - No hook fires while Antigravity waits for an approval or an answer, so a card is never `.waiting`. None fires for an interrupted turn either, although the documentation promises `USER_CANCELED`: its card stays `.thinking` until the next prompt or the silence limit.
+  - No source of a conversation's title is known, so none is shown.
   - One `language_server` runs all conversations. After a restart, it resumes unfinished turns by itself. No link opens an existing conversation, so a click only activates the app.
 - Hook installer (explicitly **omitting `PreToolUse`**, cleaning legacy entries if any) + clean uninstaller.
 - Preserve `.thinking` across long reasoning stretches and turn transitions.
@@ -135,6 +136,8 @@ The **Known inputs** below were learned from `CodeIsland` and from inspecting li
   - Only a question through `request_user_input` shows `.waiting`. Nothing fires for the answer, so the next `PreModelRequest` ends it. Subagents cannot use that tool, so none of their events changes a card.
   - `guardian` threads run no hooks. `/review` does, in a thread of its own that never reports its end, so it shows no activity.
   - The CLI runs the sessions of all terminals in one background server, whose hooks do not name the terminal. The provider takes the one that received a keystroke around the time of the prompt, and prefers the known one if there are several. The server completes a turn even if its terminal is closed.
+  - `~/.codex/session_index.jsonl` tells the names of conversations, with a new line for every change. Not every conversation has one.
+  - Refusing an approval counts as an interruption and fires `Interrupt`.
   - Only the default `~/.codex` is supported, not another `CODEX_HOME`.
 - Known input, still to be tried live: `codex://threads/<session_id>` opens the exact Desktop thread, so no extra variable is needed.
 - Pure hook ownership for both Codex CLI and Codex Desktop (**zero discovery polling**).
@@ -148,6 +151,7 @@ The **Known inputs** below were learned from `CodeIsland` and from inspecting li
 - Confirmed inputs (Claude Code 2.1.358; fixtures recorded from Claude Desktop's engine):
   - Claude Code loads `~/.claude/skills/<name>/` as a plugin by itself. Open sessions only pick it up after `/reload-plugins`.
   - `Stop` carries `last_assistant_message` and `background_tasks`, and an interrupted turn fires `Interrupt` instead. Before 2.1.335 there is no `Interrupt` and no `model`; unknown hook names are ignored, so one installation serves every version. There, an interrupted turn stays `.thinking` until the next prompt or the silence limit.
+  - The transcript tells the title of a conversation, in `custom-title` entries if the user or Claude Desktop named it, and otherwise in `ai-title` ones. Both are repeated now and then, so the tail window has them. Empty ones occur in between.
   - The output of a `! command` arrives as a prompt, and Claude answers it briefly. For a command that keeps running, Claude Desktop sends it only after 5 minutes. It is a turn like any other, and its card shows the command.
   - Approving a permission request fires no event. The card stays `.waiting` until the approved tool has finished.
   - According to the documentation, `PermissionRequest` fires when Claude Code is about to ask the user. It also fires for a call that is denied at once because nobody can be asked, as with `claude -p`, so such a card may show `.waiting` until that tool call ends.
@@ -165,6 +169,7 @@ The **Known inputs** below were learned from `CodeIsland` and from inspecting li
   - `agent_end` also fires before every automatic retry and before compaction. Only `agent_settled` means that Pi will not go on by itself.
   - Escape during the countdown to a retry is reported as `aborted: false`. The extension recognizes it by the failed attempt that Pi has already set aside for the retry.
   - Permission requests and questions come from other extensions, whose dialogs fire `ui_prompt_start` and `ui_prompt_end`. Pi itself never asks. While the agent waits for the answer, it reports nothing else, not even with parallel tools or queued messages. Only an extension that does not wait for its own dialog lets it go on.
+  - `pi.getSessionName()` goes along with every event, and `session_info_changed` reports a change in between.
   - `/new`, `/resume`, `/fork`, and `/clone` end the session with `session_shutdown` and load the extension anew for the next one. `/reload` does the same, but keeps the session. It is also how open sessions pick up the extension.
   - Subagents run as further processes or as sessions within the same process. The extension marks its process through an environment variable, and stays silent in whatever inherits the mark, unless it has a terminal interface of its own.
   - A main session that waits for background subagents counts as settled. Its card rests until their result starts the next turn.

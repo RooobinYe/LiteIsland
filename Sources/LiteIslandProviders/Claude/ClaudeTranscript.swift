@@ -3,6 +3,7 @@ import Foundation
 /// Reads the end of a conversation's transcript. Never decides whether a session exists or runs.
 enum ClaudeTranscript {
     struct Excerpt: Equatable {
+        var title: String?
         var prompt: String?
         var reply: String?
         var model: String?
@@ -15,7 +16,7 @@ enum ClaudeTranscript {
     }
 
     static func excerpt(from window: Data, promptID: String?) -> Excerpt {
-        var excerpt = Excerpt()
+        var excerpt = Excerpt(title: title(in: window))
         var hasSeenCurrentTurn = false
         for entry in TranscriptTail.entries(Entry.self, in: window) where entry.isSidechain != true {
             guard let message = entry.message else { continue }
@@ -42,6 +43,24 @@ enum ClaudeTranscript {
             }
         }
         return excerpt
+    }
+
+    /// The title that the user gave the conversation, or else the one that Claude Code came up with.
+    /// Both are written again now and then, so that they stay near the end.
+    private static func title(in window: Data) -> String? {
+        var generated: String?
+        for entry in TranscriptTail.entries(Title.self, in: window, containing: "-title\"") {
+            // Empty ones occur in between, and mean nothing.
+            if entry.type == "custom-title", let title = entry.customTitle.flatMap(CardText.singleLine) { return title }
+            if entry.type == "ai-title" { generated = generated ?? entry.aiTitle.flatMap(CardText.singleLine) }
+        }
+        return generated
+    }
+
+    private struct Title: Decodable {
+        var type: String
+        var customTitle: String?
+        var aiTitle: String?
     }
 
     private struct Entry: Decodable {

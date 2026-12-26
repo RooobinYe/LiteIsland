@@ -5,7 +5,12 @@ const [, , extension, scenario] = process.argv;
 const { default: load } = await import(pathToFileURL(extension));
 
 const handlers = {};
-load({ on: (name, handler) => (handlers[name] = handler) });
+let sessionName;
+load({
+  on: (name, handler) => (handlers[name] = handler),
+  // The other scenarios stand for a version of Pi that does not know it yet.
+  ...(scenario === "named" && { getSessionName: () => sessionName }),
+});
 
 const ctx = {
   mode: "tui",
@@ -59,6 +64,15 @@ switch (scenario) {
     ctx.mode = "tui";
     emit("session_start");
     turn("Own terminal", "Reply");
+    break;
+  case "named":
+    emit("session_start");
+    emit("agent_start");
+    sessionName = "Tidy up";
+    emit("session_info_changed");
+    sessionName = "x".repeat(1e6);
+    emit("message_end", { message: { role: "toolResult", content: [] } });
+    emit("agent_settled", { aborted: true });
     break;
   case "malformed":
     emit("session_start");

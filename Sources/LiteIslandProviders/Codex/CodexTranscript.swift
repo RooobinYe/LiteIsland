@@ -3,6 +3,8 @@ import Foundation
 /// Reads the end of a conversation's transcript. Never decides whether a session exists or runs.
 enum CodexTranscript {
     struct Excerpt: Equatable {
+        /// Not part of the transcript, but read along with it. See `CodexIndex`.
+        var title: String?
         var prompt: String?
         var reply: String?
     }
@@ -55,5 +57,29 @@ enum CodexTranscript {
             let texts = parts.compactMap(\.text).filter { !$0.isEmpty }
             text = texts.isEmpty ? nil : texts.joined(separator: "\n\n")
         }
+    }
+}
+
+/// Codex's list of all conversations, with one line for every name that one was given.
+enum CodexIndex {
+    static let path = URL.homeDirectory.appending(path: ".codex/session_index.jsonl").path(percentEncoded: false)
+
+    @concurrent
+    static func title(of sessionID: String, path: String) async -> String? {
+        await TranscriptTail.read(path: path).flatMap { title(of: sessionID, in: $0) }
+    }
+
+    static func title(of sessionID: String, in window: Data) -> String? {
+        // The dates are in UTC and of one format, so that their text sorts like the dates themselves.
+        TranscriptTail.entries(Entry.self, in: window, containing: sessionID)
+            .filter { $0.id == sessionID }
+            .max { $0.updated_at < $1.updated_at }
+            .flatMap { CardText.singleLine($0.thread_name) }
+    }
+
+    private struct Entry: Decodable {
+        var id: String
+        var thread_name: String
+        var updated_at: String
     }
 }

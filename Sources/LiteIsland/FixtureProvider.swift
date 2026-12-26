@@ -9,6 +9,7 @@ actor FixtureProvider: SessionProvider {
     private struct Payload: Decodable {
         let id: String
         var title: String?
+        var sessionTitle: String?
         var model: String?
         var phase: SessionPhase?
         var prompt: String?
@@ -37,13 +38,14 @@ actor FixtureProvider: SessionProvider {
                 id: id,
                 agent: agent,
                 title: payload.title ?? "Untitled",
+                sessionTitle: payload.sessionTitle,
                 modelLabel: payload.model,
                 phase: phase,
                 exchange: SessionExchange(prompt: payload.prompt, replySummary: payload.reply),
                 focusTarget: envelope.context?.defaultFocusTarget,
                 // The recording is old, and resting cards expire.
                 updatedAt: .now,
-                finishedAt: phase.isActive ? nil : .now
+                finishedAt: phase.isActive || phase == .stopped ? nil : .now
             )
         case "end":
             cards[id] = nil

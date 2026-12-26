@@ -53,6 +53,8 @@ public enum SessionPhase: String, Codable, Sendable, Hashable {
     case thinking
     case waiting
     case done
+    /// The user cut the turn short, and the agent said so.
+    case stopped
     case error
 
     public var isActive: Bool {
@@ -85,7 +87,10 @@ public enum FocusTarget: Sendable, Hashable {
 public struct SessionCard: Identifiable, Sendable, Hashable {
     public let id: String
     public let agent: AgentKind
+    /// The project the agent works on.
     public var title: String
+    /// What the conversation is about, in the words of the user or the agent.
+    public var sessionTitle: String?
     public var modelLabel: String?
     public var phase: SessionPhase
     public var exchange: SessionExchange
@@ -100,6 +105,7 @@ public struct SessionCard: Identifiable, Sendable, Hashable {
         id: String,
         agent: AgentKind,
         title: String,
+        sessionTitle: String? = nil,
         modelLabel: String? = nil,
         phase: SessionPhase,
         exchange: SessionExchange = .init(),
@@ -110,6 +116,7 @@ public struct SessionCard: Identifiable, Sendable, Hashable {
         self.id = id
         self.agent = agent
         self.title = title
+        self.sessionTitle = sessionTitle
         self.modelLabel = modelLabel
         self.phase = phase
         self.exchange = exchange

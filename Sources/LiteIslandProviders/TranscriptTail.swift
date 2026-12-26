@@ -16,8 +16,14 @@ enum TranscriptTail {
 
     /// The entries from the last to the first. A line cut off by the window is not valid JSON and
     /// therefore skipped, like any other of an unknown form.
-    static func entries<Entry: Decodable>(_ type: Entry.Type, in window: Data) -> some Sequence<Entry> {
-        window.split(separator: UInt8(ascii: "\n")).reversed().lazy
+    ///
+    /// - Parameter marker: Skips the lines without this text, which is much faster than decoding them.
+    static func entries<Entry: Decodable>(
+        _ type: Entry.Type, in window: Data, containing marker: String? = nil
+    ) -> some Sequence<Entry> {
+        let marker = marker.map { Data($0.utf8) }
+        return window.split(separator: UInt8(ascii: "\n")).reversed().lazy
+            .filter { line in marker.map { line.range(of: $0) != nil } ?? true }
             .compactMap { try? JSONDecoder().decode(type, from: $0) }
     }
 }

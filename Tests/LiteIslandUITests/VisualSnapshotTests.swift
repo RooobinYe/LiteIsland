@@ -25,7 +25,7 @@ struct VisualSnapshotTests {
     )
 
     enum Scene: CaseIterable {
-        case idle, thinking, mixed, longMarkdown, error
+        case idle, thinking, mixed, longMarkdown, headers, error
 
         var cards: [SessionCard] {
             switch self {
@@ -33,6 +33,7 @@ struct VisualSnapshotTests {
             case .thinking: PreviewFixtures.thinking
             case .mixed: PreviewFixtures.mixed
             case .longMarkdown: PreviewFixtures.longMarkdown
+            case .headers: PreviewFixtures.headers
             case .error: PreviewFixtures.error
             }
         }

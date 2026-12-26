@@ -7,6 +7,8 @@ enum PiHook: String, CaseIterable {
     case start = "agent_start"
     case message = "message_end"
     case modelChange = "model_select"
+    /// The user or an extension gave the session a name, or took it away.
+    case rename = "session_info_changed"
     /// An extension asks the user something, such as for a permission.
     case question = "ui_prompt_start"
     case answer = "ui_prompt_end"
@@ -31,6 +33,8 @@ struct PiEvent {
     var outcome: Outcome?
     var error: String?
     var model: String?
+    /// The current name of the session, if it has one.
+    var sessionTitle: String?
     var title: String?
     var hostPID: Int32?
     var focusTarget: FocusTarget?
@@ -45,6 +49,7 @@ struct PiEvent {
         reply = payload.string("reply")
         error = payload.string("error")
         model = payload.string("model")
+        sessionTitle = payload.string("session_name").flatMap(CardText.singleLine)
         date = envelope.capturedAt
 
         switch hook {

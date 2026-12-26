@@ -73,6 +73,38 @@ enum PreviewFixtures {
         ),
     ]
 
+    /// Headers that run out of space in different ways.
+    static let headers = [
+        card(
+            1, "analytics-dashboard", session: "Migrate the event pipeline to the new warehouse schema",
+            model: "gpt-6.3-astra", .waiting, minutes: 24,
+            prompt: "Move the event pipeline to the new schema",
+            reply: "Two tables still use the old format. Should I convert them as well?"
+        ),
+        card(
+            0, "analytics-dashboard", session: "把事件管道迁移到新的数据仓库结构并补上缺失的回归测试",
+            model: "gpt-6.3-astra", .thinking, minutes: 48,
+            prompt: "把事件管道迁移到新的结构",
+            reply: "正在检查剩下的两张表。"
+        ),
+        card(
+            0, "LiteIsland", session: "Compare the two layouts and pick one", model: "opus-5.6",
+            .thinking, minutes: 4,
+            prompt: "Which of the two layouts wastes less space?"
+        ),
+        card(
+            3, "a-project-with-a-remarkably-long-directory-name-that-has-to-be-shortened-somewhere", session: "Left out",
+            model: "gpt-6.3-astra", .done, minutes: 12,
+            prompt: "Tidy up the build scripts",
+            reply: "Three scripts were unused, so I removed them."
+        ),
+        card(
+            2, "website", model: "gemini-3.8-flash", .stopped, minutes: 27,
+            prompt: "Try a darker palette",
+            reply: "The background is done. Next are the buttons"
+        ),
+    ]
+
     static let error = [
         card(
             2, "data-pipeline", model: nil, .error,
@@ -122,19 +154,23 @@ enum PreviewFixtures {
     private static func card(
         _ index: Int,
         _ title: String,
+        session: String? = nil,
         model: String?,
         _ phase: SessionPhase,
+        minutes: Int = 0,
         prompt: String,
         reply: String? = nil
     ) -> SessionCard {
         SessionCard(
-            id: "preview-\(title)",
+            id: "preview-\(index)-\(title)",
             agent: AgentKind.allCases[index],
             title: title,
+            sessionTitle: session,
             modelLabel: model,
             phase: phase,
             exchange: SessionExchange(prompt: prompt, replySummary: reply),
-            updatedAt: Date(timeIntervalSince1970: 1_766_650_000 - Double(index))
+            // Cards show their age, whose seconds only shift the next change of it.
+            updatedAt: Date(timeIntervalSinceNow: -Double(minutes * 60 + index))
         )
     }
 }
@@ -163,6 +199,7 @@ private struct IslandPreview: View {
 #Preview("Thinking") { IslandPreview(PreviewFixtures.thinking) }
 #Preview("Multiple agents") { IslandPreview(PreviewFixtures.mixed) }
 #Preview("Long Markdown") { IslandPreview(PreviewFixtures.longMarkdown) }
+#Preview("Headers") { IslandPreview(PreviewFixtures.headers) }
 #Preview("Error") { IslandPreview(PreviewFixtures.error) }
 #Preview("Setup") { SetupView(model: SetupModel(names: [:]), actions: .none) }
 

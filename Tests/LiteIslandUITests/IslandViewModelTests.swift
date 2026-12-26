@@ -38,6 +38,16 @@ struct IslandViewModelTests {
         while !viewModel.cards.isEmpty { await Task.yield() }
     }
 
+    @Test("tells the age of a phase in its largest unit", arguments: [
+        (0, nil), (58, nil), (60, "1m"), (59 * 60 + 58, "59m"), (60 * 60, "1h"), (26 * 60 * 60, "1d"),
+        // The clock was set back.
+        (-600, nil),
+    ] as [(TimeInterval, String?)])
+    func age(seconds: TimeInterval, expected: String?) {
+        let card = SessionCard(id: "a", agent: AgentKind.allCases[0], title: "", phase: .thinking, updatedAt: .now)
+        #expect(card.age(at: card.updatedAt.addingTimeInterval(seconds)) == expected)
+    }
+
     @Test("reports each finished turn once, but no interrupted one", .timeLimit(.minutes(1)))
     func finishedTurns() async {
         let hub = SessionHub()
@@ -68,7 +78,7 @@ struct IslandViewModelTests {
         _ = await update(.thinking, reply: "4")
         #expect(!viewModel.isNoticeCurrent)
         #expect(viewModel.notice == completed)
-        _ = await update(.done, reply: "interrupted")
+        _ = await update(.stopped, reply: "interrupted")
         #expect(finished.count == 1)
         let failed = await update(.error, reply: "5", finishedAt: Date(timeIntervalSince1970: 2))
         #expect(finished == [first, failed])

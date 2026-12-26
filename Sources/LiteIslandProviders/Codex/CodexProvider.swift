@@ -9,12 +9,14 @@ public actor CodexProvider: SessionProvider, SessionTracking {
     public nonisolated let agent = AgentKind.codex
     var store: SessionStore<CodexSession>
     private let terminals: CodexTerminals
+    private let indexPath: String
 
-    public init() { self.init(terminals: .live) }
+    public init() { self.init(terminals: .live, indexPath: CodexIndex.path) }
 
-    init(silenceLimit: Duration = .seconds(30 * 60), terminals: CodexTerminals) {
+    init(silenceLimit: Duration = .seconds(30 * 60), terminals: CodexTerminals, indexPath: String) {
         store = SessionStore(silenceLimit: silenceLimit)
         self.terminals = terminals
+        self.indexPath = indexPath
     }
 
     /// Supports a single consumer.
@@ -67,13 +69,15 @@ public actor CodexProvider: SessionProvider, SessionTracking {
         return terminal
     }
 
-    /// Fills in what the event did not carry: replies in the middle of a turn, and the prompt if
-    /// LiteIsland was started after it.
+    /// Fills in what the event did not carry: the title of the conversation, replies in the middle of a
+    /// turn, and the prompt if LiteIsland was started after it.
     private func readTranscript(of session: CodexSession, after event: CodexEvent) {
         // The end of a request says nothing new, and must not cut off a read that is under way.
         guard event.subagentID == nil, event.hook != .response, let path = session.transcriptPath else { return }
-        readTranscript(for: session.id) { [turnID = session.turnID] in
-            await CodexTranscript.read(path: path, turnID: turnID)
+        readTranscript(for: session.id) { [id = session.id, turnID = session.turnID, indexPath] in
+            var excerpt = await CodexTranscript.read(path: path, turnID: turnID)
+            excerpt.title = await CodexIndex.title(of: id, path: indexPath)
+            return excerpt
         } enrich: { $0.enrich(with: $1) }
     }
 }

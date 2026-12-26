@@ -122,8 +122,8 @@ struct AntigravitySessionTests {
         (["terminationReason": "MAX_INVOCATIONS"], .done, true),
         (["terminationReason": "ERROR"], .error, true),
         (["terminationReason": "ERROR", "fullyIdle": false], .error, true),
-        (["terminationReason": "USER_CANCELED"], .done, false),
-        (["terminationReason": "USER_CANCELED", "fullyIdle": false], .done, false),
+        (["terminationReason": "USER_CANCELED"], .stopped, false),
+        (["terminationReason": "USER_CANCELED", "fullyIdle": false], .stopped, false),
         (["terminationReason": "NO_TOOL_CALL", "fullyIdle": false], .thinking, false),
     ] as [([String: any Sendable], SessionPhase, Bool)])
     func ends(fields: [String: any Sendable], phase: SessionPhase, counts: Bool) throws {

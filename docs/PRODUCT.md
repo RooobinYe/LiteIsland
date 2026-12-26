@@ -28,6 +28,8 @@ Every provider must enforce these exact invariants:
 
 * **All providers**
   * Show `.waiting` only if the agent says explicitly that it waits for the user, and keep the session `.thinking` otherwise. Never infer it, even if an approval is missed.
+  * Show `.stopped` only if the agent says explicitly that the user interrupted the turn. A turn that merely fell silent is `.done`.
+  * Show the session title only as the agent tells it.
 
 * **Claude (`ClaudeProvider`)**
   * Explicit are `PermissionRequest`, which Claude Code fires when it is about to ask the user, and `Elicitation`.
