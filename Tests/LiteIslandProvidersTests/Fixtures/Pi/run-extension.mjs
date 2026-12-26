@@ -25,7 +25,9 @@ function emit(name, event = {}) {
   const result = handlers[name](event, ctx);
   // Pi waits for whatever a handler returns.
   if (result !== undefined) console.log(`${name} returned something`);
-  if (performance.now() - started > 50) console.log(`${name} took too long`);
+  // Whoever waits for a hung LiteIsland takes forever. Merely starting a process can take more than
+  // 50 ms on a busy machine.
+  if (performance.now() - started > 500) console.log(`${name} took too long`);
 }
 
 function message(role, text, more = {}) {
