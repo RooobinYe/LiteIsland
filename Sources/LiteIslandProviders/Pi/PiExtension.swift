@@ -22,13 +22,14 @@ enum PiExtension {
     // More than a card can show, and little enough that no event exceeds the 256 KB limit of a line,
     // even if every character has to be escaped twice.
     const maxCharacters = 10_000;
+    const maxNameCharacters = 500;
 
     // Inherited by every process that Pi starts, and visible to every session within this one.
     const sessionMarker = "LITEISLAND_PI_SESSION";
 
-    function clip(text: string): string {
+    function clip(text: string, length = maxCharacters): string {
       // Cutting an emoji in half would leave invalid Unicode behind.
-      return text.slice(0, maxCharacters).toWellFormed();
+      return text.slice(0, length).toWellFormed();
     }
 
     function textOf(content: any): string {
@@ -67,11 +68,21 @@ enum PiExtension {
         });
       }
 
+      // Not worth losing an event over, if a version of Pi does not know it.
+      function sessionName(): string | undefined {
+        try {
+          return clip(pi.getSessionName() ?? "", maxNameCharacters) || undefined;
+        } catch {
+          return undefined;
+        }
+      }
+
       function send(eventName: string, ctx: any, fields: object = {}) {
         if (isNested) return;
         const payload = {
           session_id: ctx.sessionManager.getSessionId(),
           cwd: ctx.cwd,
+          session_name: sessionName(),
           model: ctx.model?.id,
           prompt,
           reply,
@@ -187,6 +198,7 @@ enum PiExtension {
       });
 
       on("model_select", (_event, ctx) => send("model_select", ctx));
+      on("session_info_changed", (_event, ctx) => send("session_info_changed", ctx));
 
       on("ui_prompt_start", (_event, ctx) => {
         // Between turns, the user has opened the dialog with a command.

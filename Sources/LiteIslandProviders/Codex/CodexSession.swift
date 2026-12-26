@@ -30,6 +30,7 @@ struct CodexSession: AgentSession {
     /// `Stop` alone does not close a turn, because the hook of another app can make Codex continue it.
     private var closedTurns: Set<String> = []
     private var title = "Codex"
+    private var sessionTitle: String?
     private var model: String?
     private var exchange = SessionExchange()
     private var focusTarget: FocusTarget?
@@ -68,6 +69,7 @@ struct CodexSession: AgentSession {
             id: "codex-\(id)",
             agent: .codex,
             title: title,
+            sessionTitle: sessionTitle,
             modelLabel: model,
             phase: phase,
             exchange: exchange,
@@ -115,7 +117,7 @@ struct CodexSession: AgentSession {
         case .interrupt:
             isAsking = false
             outcome = nil
-            turn = .done
+            turn = .stopped
             finishedAt = nil
             if let turnID { closedTurns.insert(turnID) }
         case .sessionEnd:
@@ -143,6 +145,7 @@ struct CodexSession: AgentSession {
 
     /// Takes over text that the hooks did not carry.
     mutating func enrich(with excerpt: CodexTranscript.Excerpt) {
+        sessionTitle = excerpt.title ?? sessionTitle
         exchange.prompt = exchange.prompt ?? excerpt.prompt
         if turn.isActive, outcome == nil { exchange.replySummary = excerpt.reply ?? exchange.replySummary }
     }

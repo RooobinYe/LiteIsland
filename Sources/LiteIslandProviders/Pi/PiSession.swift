@@ -6,6 +6,7 @@ struct PiSession: AgentSession {
     let id: String
     private(set) var hostPID: Int32?
     private var title = "Pi"
+    private var sessionTitle: String?
     private var model: String?
     private var exchange = SessionExchange()
     private var focusTarget: FocusTarget?
@@ -21,7 +22,7 @@ struct PiSession: AgentSession {
         switch event.hook {
         case .start, .message, .question: break
         case .settled where event.outcome != .interrupted: break
-        case .settled, .modelChange, .answer, .shutdown: return nil
+        case .settled, .modelChange, .rename, .answer, .shutdown: return nil
         }
         id = event.sessionID
         updatedAt = event.date
@@ -35,6 +36,7 @@ struct PiSession: AgentSession {
             id: "pi-\(id)",
             agent: .pi,
             title: title,
+            sessionTitle: sessionTitle,
             modelLabel: model.map(Self.label(forModel:)),
             phase: phase,
             exchange: exchange,
@@ -48,6 +50,8 @@ struct PiSession: AgentSession {
         hostPID = event.hostPID ?? hostPID
         title = event.title ?? title
         focusTarget = event.focusTarget ?? focusTarget
+        // Every event tells it, so a missing one means that there is none any more.
+        sessionTitle = event.sessionTitle
         model = event.model ?? model
 
         let previousPhase = phase
@@ -73,10 +77,15 @@ struct PiSession: AgentSession {
             // A repeated end must not make the card look freshly finished.
             guard isTurnOpen else { break }
             isTurnOpen = false
-            turn = event.outcome == .failed ? .error : .done
+            switch event.outcome {
+            case .failed: turn = .error
+            case .interrupted: turn = .stopped
+            case .completed, nil: turn = .done
+            }
             finishedAt = event.outcome == .interrupted ? nil : event.date
-        case .modelChange, .shutdown:
-            break
+        case .modelChange, .rename, .shutdown:
+            // Not part of a turn. The reply that goes along would replace the error of a failed one.
+            return
         }
         exchange.prompt = event.prompt ?? exchange.prompt
         exchange.replySummary = event.reply ?? exchange.replySummary

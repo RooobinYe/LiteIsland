@@ -42,7 +42,10 @@ LiteIsland follows **macOS 26+ Human Interface Guidelines (HIG)** with zero cust
 * **Flat Inset List:** No nested card-inside-card boxes, no dashed dividers, no heavy borders.
 * **One Exchange Per Card:**
   * The agent's logo stands in a column of its own, in its official color, so that all text shares one left edge.
-  * Header line: project name + model label (muted) + phase, as plain text.
+  * Header line: project name, session title, model, and phase with its age, as in `LiteIsland  Pick a layout  opus-5.6          Thinking · 4m`. All of it is plain text, and muted except for the project name and the phase. Whatever an agent does not tell is left out. So is how hard the model thinks, because it made the header too crowded.
+  * When the header runs out of space, the session title gives way first: it is shortened, and left out once too little of it would remain. Only then is the project name shortened, in its middle.
+  * The age counts from the latest change of phase or prompt, in minutes, then hours, then days, and starts after the first minute. It only advances while the island is open; nothing ticks while it is collapsed.
+  * A turn that the user interrupted ends as **Stopped** instead of Done, muted like any other resting card. That needs an explicit signal from the agent: a turn that merely fell silent ends as Done.
   * Body: the user's prompt on a single line (muted) behind an orange `>`, as on a command line, then at most **2 lines** of the reply as running text, without headings, code blocks, and tables. The sign tells the two apart even on a muted card.
   * Prompt and reply render **inline Markdown**: code is monospaced and orange, bold is bold, struck text recedes. Emphasis is slanted, but Chinese has no italics and gets a medium weight instead. Headings are bold, never larger. Marks that are part of the text stay, as in `2*3*4`, `5~10`, `src/*.swift`, or `__init__.py`.
   * **One text size (13 pt)** for everything, including the counts beside the notch. Weight and brightness set the parts apart. Color appears in few places only: the logo, the `>`, code, and the phase of sessions that need the user, which is yellow for waiting and red for an error, so that neither resembles the orange of the others.

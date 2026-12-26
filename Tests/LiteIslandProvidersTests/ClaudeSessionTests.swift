@@ -32,7 +32,7 @@ struct ClaudeSessionTests {
 
     @Test("recorded turns", arguments: [
         ("turn-then-api-error", [nil, .thinking, .done, .thinking, .error, nil]),
-        ("interrupted", [nil, .thinking, .done, .thinking, .done, nil]),
+        ("interrupted", [nil, .thinking, .stopped, .thinking, .stopped, nil]),
         ("permission-allowed", [nil, .thinking, .waiting, .thinking, .done, nil]),
         ("permission-denied", [nil, .thinking, .waiting, .thinking, .done, nil]),
         ("question", [nil, .thinking, .waiting, .thinking, .done, nil]),

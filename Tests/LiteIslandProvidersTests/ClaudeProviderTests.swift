@@ -104,11 +104,23 @@ struct ClaudeProviderTests {
         try Data("""
         {"type":"user","promptId":"p","message":{"content":"Fix it"}}
         {"type":"assistant","message":{"model":"claude-opus-5-6","content":[{"type":"text","text":"Looking."}]}}
+        {"type":"custom-title","customTitle":"Repair the build","sessionId":"s"}
         """.utf8).write(to: file)
         let provider = ClaudeProvider()
         await send(.toolBatch, ["transcript_path": file.path(percentEncoded: false)], to: provider)
         let card = await provider.firstCards { $0.first?.modelLabel != nil }?.first
         #expect(card?.exchange == SessionExchange(prompt: "Fix it", replySummary: "Looking."))
         #expect(card?.modelLabel == "opus-5.6")
+        #expect(card?.sessionTitle == "Repair the build")
+
+        // The title is worth reading even if the hook tells everything else.
+        let informed = ClaudeProvider()
+        await send(.stop, [
+            "transcript_path": file.path(percentEncoded: false), "last_assistant_message": "Done",
+            "model": "claude-sonnet-5-6",
+        ], to: informed)
+        let titled = await informed.firstCards { $0.first?.sessionTitle != nil }?.first
+        #expect(titled?.exchange.replySummary == "Done")
+        #expect(titled?.modelLabel == "sonnet-5.6")
     }
 }

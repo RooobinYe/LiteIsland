@@ -25,9 +25,9 @@ struct CodexProviderTests {
     }
 
     private func provider(
-        silenceLimit: Duration = .seconds(1800), processes: Processes = Processes()
+        silenceLimit: Duration = .seconds(1800), processes: Processes = Processes(), indexPath: String = "/nowhere"
     ) -> CodexProvider {
-        CodexProvider(silenceLimit: silenceLimit, terminals: processes.lookup)
+        CodexProvider(silenceLimit: silenceLimit, terminals: processes.lookup, indexPath: indexPath)
     }
 
     private func send(
@@ -104,6 +104,17 @@ struct CodexProviderTests {
         await send(.prompt, ["session_id": "silent"], to: provider)
         let cards = await provider.firstCards { $0.contains { $0.phase == .done } }
         #expect(cards?.map(\.phase) == [.waiting, .done])
+    }
+
+    @Test("the title comes from the index")
+    func title() async throws {
+        let index = URL.temporaryDirectory.appending(path: "\(UUID()).jsonl")
+        defer { try? FileManager.default.removeItem(at: index) }
+        try add(#"{"id":"s","thread_name":"Tidy up","updated_at":"2026-01-02T10:00:00Z"}"#, to: index)
+        let provider = provider(indexPath: index.path(percentEncoded: false))
+        await send(.request, to: provider)
+        let card = await provider.firstCards { $0.first?.sessionTitle != nil }?.first
+        #expect(card?.sessionTitle == "Tidy up")
     }
 
     // MARK: - Shared background server

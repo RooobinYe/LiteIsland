@@ -67,7 +67,7 @@ struct CaptureAndReplayTests {
         let payload = """
         {"session_id":"abc-123","hook_event_name":"PostToolUse","model":"some-model[1m]","turn":3,
          "ok":true,"none":null,"cwd":"/Users/secret/project","prompt":"secret plan",
-         "status":"secret with spaces","new_field":"secret",
+         "status":"secret with spaces","new_field":"secret","session_name":"secret",
          "tool_input":{"command":"echo secret","api_key":"sk-secret"},
          "answers":{"Is this secret?":["secret"]}}
         """
@@ -87,7 +87,7 @@ struct CaptureAndReplayTests {
         #expect(redacted.payloadJSON == #"""
         {"answers":{"<redacted:15>":["<redacted:6>"]},"cwd":"<redacted:21>",\#
         "hook_event_name":"PostToolUse","model":"some-model[1m]","new_field":"<redacted:6>",\#
-        "none":null,"ok":true,"prompt":"<redacted:11>","session_id":"abc-123",\#
+        "none":null,"ok":true,"prompt":"<redacted:11>","session_id":"abc-123","session_name":"<redacted:6>",\#
         "status":"<redacted:18>","tool_input":{"api_key":"<redacted:9>","command":"<redacted:11>"},"turn":3}
         """#)
         #expect(redacted.context == HookContext(

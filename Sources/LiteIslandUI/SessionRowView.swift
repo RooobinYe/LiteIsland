@@ -77,21 +77,71 @@ struct SessionRowContent: View {
 
     private var header: some View {
         HStack(spacing: 6) {
+            if let sessionTitle = card.sessionTitle {
+                // The session title gives way first. It is shortened for as long as enough of it
+                // remains to recognize it, and otherwise left out.
+                ViewThatFits(in: .horizontal) {
+                    names(sessionTitle: Text(sessionTitle))
+                    names(sessionTitle: Text(sessionTitle)
+                        .frame(idealWidth: Self.minimumTitleWidth, maxWidth: .infinity, alignment: .leading))
+                    names(sessionTitle: EmptyView())
+                }
+            } else {
+                names(sessionTitle: EmptyView())
+            }
+            Spacer(minLength: 8)
+            phase
+        }
+        .lineLimit(1)
+    }
+
+    private static let minimumTitleWidth: CGFloat = 60
+
+    /// The project, the session, and the model.
+    private func names(sessionTitle: some View) -> some View {
+        HStack(spacing: 10) {
             Text(card.title)
                 .fontWeight(.semibold)
-                .lineLimit(1)
                 .truncationMode(.middle)
+                .layoutPriority(1)
+            sessionTitle
+                .foregroundStyle(Color.secondary)
             Text(card.modelLabel ?? card.agent.displayName)
                 .foregroundStyle(Color.secondary)
-                .lineLimit(1)
-                // A long title gives way first; it stays recognizable when shortened.
-                .layoutPriority(1)
-            Spacer(minLength: 8)
-            // Yellow and red are reserved for sessions that need the user.
-            Text(card.phase.label)
-                .fontWeight(isNews ? .semibold : nil)
-                .foregroundStyle(card.phase.accentColor ?? (isNews ? .white : .secondary))
-                .fixedSize()
+                // A long project name gives way before it; it stays recognizable when shortened.
+                .layoutPriority(2)
+        }
+    }
+
+    /// The phase, and for how long it has lasted.
+    private var phase: some View {
+        // Rows only exist while the island is open, and so does this timer.
+        TimelineView(.periodic(from: card.updatedAt, by: 60)) { context in
+            HStack(spacing: 4) {
+                // Yellow and red are reserved for sessions that need the user.
+                Text(card.phase.label)
+                    .fontWeight(isNews ? .semibold : nil)
+                    .foregroundStyle(card.phase.accentColor ?? (isNews ? .white : .secondary))
+                if let age = card.age(at: context.date) {
+                    Text("· \(age)")
+                        .foregroundStyle(Color.secondary)
+                }
+            }
+        }
+        .fixedSize()
+    }
+}
+
+extension SessionCard {
+    /// The time since the latest change of phase or prompt, in its largest unit. Nil within the first minute.
+    func age(at date: Date) -> String? {
+        // A timer may fire slightly early.
+        let minutes = Int((date.timeIntervalSince(updatedAt) + 1) / 60)
+        return switch minutes {
+        case ..<1: nil
+        case ..<60: "\(minutes)m"
+        case ..<(24 * 60): "\(minutes / 60)h"
+        default: "\(minutes / (24 * 60))d"
         }
     }
 }
@@ -102,13 +152,14 @@ private extension SessionPhase {
         case .thinking: "Thinking"
         case .waiting: "Waiting"
         case .done: "Done"
+        case .stopped: "Stopped"
         case .error: "Error"
         }
     }
 
     var accentColor: Color? {
         switch self {
-        case .thinking, .done: nil
+        case .thinking, .done, .stopped: nil
         case .waiting: .yellow
         case .error: .red
         }

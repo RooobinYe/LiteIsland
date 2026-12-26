@@ -30,7 +30,7 @@ struct PiSessionTests {
         // Ends with an error that Pi does not retry, and a turn on another model.
         ("turns", [.thinking, .done, .thinking, .done, .thinking, .error, .thinking, .done]),
         // Within a reply, and while waiting for a retry, which Pi does not report as aborted.
-        ("interrupted", [.thinking, .done, .thinking, .done]),
+        ("interrupted", [.thinking, .stopped, .thinking, .stopped]),
         ("retries-exhausted", [.thinking, .error]),
         ("steered", [.thinking, .done]),
         // Cloning a session and starting a new one end the previous one, but reloading does not.
@@ -102,6 +102,31 @@ struct PiSessionTests {
         #expect(session.card == expected)
     }
 
+    @Test("neither a new model nor a new name hides why a turn failed", arguments: [PiHook.modelChange, .rename])
+    func changeAfterError(hook: PiHook) throws {
+        var session = try #require(PiSession(startingWith: event(.message, ["role": "user", "prompt": "Hi"])))
+        // The extension keeps sending the text from before the error.
+        session.apply(try event(.settled, ["reason": "error", "reply": "Let me look", "error": "Overloaded"], at: 1))
+        let before = session.card
+        #expect(before.exchange.replySummary == "Overloaded")
+        session.apply(try event(hook, ["prompt": "Hi", "reply": "Let me look"], at: 2))
+        #expect(session.card == before)
+    }
+
+    @Test("a session can get a name and lose it, even between turns")
+    func name() throws {
+        var session = try #require(PiSession(startingWith: event(.message, ["role": "user"])))
+        session.apply(try event(.settled, ["reason": "stop"], at: 1))
+        var expected = session.card
+        #expect(expected.sessionTitle == nil)
+        session.apply(try event(.rename, ["session_name": "Tidy up"], at: 2))
+        expected.sessionTitle = "Tidy up"
+        #expect(session.card == expected)
+        session.apply(try event(.rename, at: 3))
+        #expect(session.card.sessionTitle == nil)
+        #expect(PiSession(startingWith: try event(.rename)) == nil)
+    }
+
     @Test("a repeated end does not finish the turn anew, but may fill in the reply")
     func repeatedEnd() throws {
         var session = try #require(PiSession(startingWith: event(.message, ["role": "user", "prompt": "Hi"])))
@@ -118,6 +143,7 @@ struct PiSessionTests {
         var session = try #require(PiSession(startingWith: event(.start)))
         session.apply(try event(.settled, ["aborted": true, "reason": "aborted"], at: 1))
         session.apply(try event(.settled, ["reason": "stop"], at: 2))
+        #expect(session.card.phase == .stopped)
         #expect(session.card.finishedAt == nil)
     }
 

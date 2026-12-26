@@ -33,18 +33,17 @@ public actor ClaudeProvider: SessionProvider, SessionTracking {
         publish()
     }
 
-    /// Fills in what the event did not carry: replies in the middle of a turn, the model on older
-    /// versions, and the prompt if LiteIsland was started after it.
+    /// Fills in what the event did not carry: the title of the conversation, replies in the middle of
+    /// a turn, the model on older versions, and the prompt if LiteIsland was started after it.
     private func readTranscript(of session: ClaudeSession, after event: ClaudeEvent) {
         cancelTranscriptRead(for: session.id)
-        guard event.subagentID == nil, let path = session.transcriptPath,
-              event.reply == nil || event.model == nil || session.card.exchange.prompt == nil
-        else { return }
-        let hasReply = event.reply != nil
+        guard event.subagentID == nil, let path = session.transcriptPath else { return }
+        let hasReply = event.reply != nil, hasModel = event.model != nil
         readTranscript(for: session.id) { [promptID = session.promptID] in
             var excerpt = await ClaudeTranscript.read(path: path, promptID: promptID)
             // The transcript may lag behind the hook.
             if hasReply { excerpt.reply = nil }
+            if hasModel { excerpt.model = nil }
             return excerpt
         } enrich: { $0.enrich(with: $1) }
     }

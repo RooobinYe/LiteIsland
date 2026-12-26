@@ -79,7 +79,7 @@ struct AntigravitySession: AgentSession {
                 finishedAt = event.date
                 exchange.replySummary = event.error ?? exchange.replySummary
             case .interrupted:
-                turn = .done
+                turn = .stopped
             }
         }
         // Not on every event, because cards would keep swapping places while agents work.

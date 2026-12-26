@@ -59,7 +59,7 @@ struct CodexSessionTests {
         // A turn each: done, failed, cancelled approval, approved, interrupted, steered. The next prompt
         // came before the failure counted. Codex does not tell that the user was asked to approve.
         ("terminal-turns", [
-            .thinking, .done, .thinking, .done, .thinking, .done, .thinking, .done, .thinking, .done, nil,
+            .thinking, .done, .thinking, .stopped, .thinking, .done, .thinking, .stopped, .thinking, .done, nil,
         ]),
     ] as [(String, [SessionPhase?])])
     func recorded(fixture: String, expected: [SessionPhase?]) throws {
@@ -129,16 +129,16 @@ struct CodexSessionTests {
     }
 
     @Test("a late or repeated Stop fills in the reply, but does not finish the turn again", arguments: [
-        (.stop, Date(timeIntervalSince1970: 2)), (.interrupt, nil),
-    ] as [(CodexHook, Date?)])
-    func lateStop(end: CodexHook, finishedAt: Date?) throws {
+        (.stop, .done, Date(timeIntervalSince1970: 2)), (.interrupt, .stopped, nil),
+    ] as [(CodexHook, SessionPhase, Date?)])
+    func lateStop(end: CodexHook, phase: SessionPhase, finishedAt: Date?) throws {
         var session = try session(after: event(.prompt, at: 1), event(end, ["last_assistant_message": "A"], at: 2))
         session.settle(at: Date(timeIntervalSince1970: 3))
-        #expect(session.phase == .done)
+        #expect(session.phase == phase)
         session.apply(try #require(try event(.stop, ["last_assistant_message": "B"], at: 4)))
         #expect(session.patience(silenceLimit: .seconds(9)) == nil)
         session.settle(at: Date(timeIntervalSince1970: 5))
-        #expect(session.phase == .done)
+        #expect(session.phase == phase)
         #expect(session.card.finishedAt == finishedAt)
         #expect(session.card.exchange.replySummary == "B")
     }
@@ -171,7 +171,7 @@ struct CodexSessionTests {
 
     @Test("a late request does not revive an interrupted turn, but one after Stop continues it")
     func requestAfterEnd() throws {
-        #expect(try session(after: event(.prompt), event(.interrupt), event(.request)).phase == .done)
+        #expect(try session(after: event(.prompt), event(.interrupt), event(.request)).phase == .stopped)
         // Another app's Stop hook can send the agent back to work, in the same turn.
         let session = try session(after: event(.prompt), event(.stop), event(.request))
         #expect(session.phase == .thinking)
@@ -220,7 +220,7 @@ struct CodexSessionTests {
     // MARK: - Waiting
 
     @Test("a question waits for the user until the agent goes on or the turn ends", arguments: [
-        (.request, .thinking), (.prompt, .thinking), (.stop, .thinking), (.interrupt, .done),
+        (.request, .thinking), (.prompt, .thinking), (.stop, .thinking), (.interrupt, .stopped),
     ] as [(CodexHook, SessionPhase)])
     func question(end: CodexHook, phase: SessionPhase) throws {
         var session = try session(after: event(.prompt), event(.question), event(.response))

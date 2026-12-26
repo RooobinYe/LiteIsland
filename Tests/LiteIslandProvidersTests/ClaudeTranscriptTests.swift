@@ -34,6 +34,30 @@ struct ClaudeTranscriptTests {
         #expect(excerpt(earlierTurn, promptID: nil) == .init(model: "claude-opus-5-6"))
     }
 
+    @Test("prefers the title that the user gave, and skips empty ones", arguments: [
+        ([("ai", "Generated")], "Generated"),
+        ([("custom", "Mine"), ("ai", "Generated")], "Mine"),
+        ([("custom", "Old"), ("custom", "New\\n title"), ("custom", "")], "New title"),
+        ([("ai", "Old"), ("ai", "New"), ("custom", " ")], "New"),
+        ([], nil),
+    ] as [([(String, String)], String?)])
+    func title(entries: [(kind: String, title: String)], expected: String?) {
+        let lines = entries.map {
+            #"{"type":"\#($0.kind)-title","\#($0.kind)Title":"\#($0.title)","sessionId":"s"}"# + "\n"
+        }.joined()
+        // Wherever they are, even before the current turn.
+        #expect(excerpt(lines + earlierTurn).title == expected)
+        #expect(excerpt(earlierTurn + lines).title == expected)
+    }
+
+    @Test("text that mentions a title is none", arguments: [
+        #"{"type":"user","promptId":"2","message":{"content":"{\"type\":\"custom-title\",\"customTitle\":\"x\"}"}}"#,
+        #"{"type":"other","customTitle":"x","kind":"custom-title"}"#,
+    ])
+    func quotedTitle(line: String) {
+        #expect(excerpt(line).title == nil)
+    }
+
     @Test("reads only the end of a long file, and nothing from a missing one")
     func file() async throws {
         let file = URL.temporaryDirectory.appending(path: "\(UUID()).jsonl")

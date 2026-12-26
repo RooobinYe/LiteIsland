@@ -8,6 +8,7 @@ struct ClaudeSession: AgentSession {
     private(set) var transcriptPath: String?
     private(set) var promptID: String?
     private var title = "Claude"
+    private var sessionTitle: String?
     private var model: String?
     private var exchange = SessionExchange()
     private var focusTarget: FocusTarget?
@@ -38,6 +39,7 @@ struct ClaudeSession: AgentSession {
             id: "claude-\(id)",
             agent: .claude,
             title: title,
+            sessionTitle: sessionTitle,
             modelLabel: model.map(Self.label(forModel:)),
             phase: phase,
             exchange: exchange,
@@ -87,7 +89,7 @@ struct ClaudeSession: AgentSession {
             exchange.replySummary = event.reply ?? exchange.replySummary
         case .interrupt:
             waiting = []
-            turn = .done
+            turn = .stopped
             finishedAt = nil
         case .sessionStart, .sessionEnd:
             break
@@ -98,6 +100,7 @@ struct ClaudeSession: AgentSession {
 
     /// Takes over text that the hooks did not carry.
     mutating func enrich(with excerpt: ClaudeTranscript.Excerpt) {
+        sessionTitle = excerpt.title ?? sessionTitle
         model = excerpt.model ?? model
         exchange.prompt = exchange.prompt ?? excerpt.prompt
         exchange.replySummary = excerpt.reply ?? exchange.replySummary

@@ -110,6 +110,13 @@ final class PiExtensionTests {
         #expect(events.last?.reply?.unicodeScalars.count == 10_000)
     }
 
+    @Test("the name of the session goes along with every event")
+    func name() async throws {
+        let events = events(try await received("named").envelopes)
+        #expect(events.map(\.hook) == [.start, .rename, .settled])
+        #expect(events.map(\.sessionTitle) == [nil, "Tidy up", String(repeating: "x", count: 500)])
+    }
+
     @Test("subagents stay out, but not a Pi that the user opened in a terminal of its own")
     func nested() async throws {
         let nested = events(try await received("nested", environment: ["LITEISLAND_PI_SESSION": "1"]).envelopes)
