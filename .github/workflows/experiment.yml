@@ -6,40 +6,8 @@ jobs:
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@v7
-      - run: python3 scripts/stamp_sources.py
-      - run: swift --version; ./scripts/verify.sh --disable-index-store
+      - run: python3 scripts/stamp_sources.py && swift build --build-tests --disable-index-store
       - uses: actions/cache/save@v6
         with:
           path: .build
-          key: seed26-${{ github.sha }}
-  probe:
-    needs: seed
-    runs-on: macos-26
-    timeout-minutes: 8
-    strategy:
-      fail-fast: false
-      matrix:
-        edit: [small, core]
-        warm: [cold, warm]
-    steps:
-      - run: |
-          date +"### start %T"
-          if [ ${{ matrix.warm }} = warm ]; then
-            mkdir "$RUNNER_TEMP/warm" && cd "$RUNNER_TEMP/warm"
-            nohup sh -c 'swift package init --name Warm && swift test --disable-index-store; date +"### warm done %T"' > ../warm.log 2>&1 &
-          fi
-      - uses: actions/checkout@v7
-      - run: |
-          case ${{ matrix.edit }} in
-            core) printf '\nextension SessionCard {\n    public var measured: Int { title.count }\n}\n' >> Sources/LiteIslandCore/SessionCard.swift ;;
-            small) printf '\nprivate func measured() -> Int { 1 }\n' >> Sources/LiteIslandProviders/Claude/ClaudeSession.swift ;;
-          esac
-          git add -A; python3 scripts/stamp_sources.py
-      - uses: actions/cache/restore@v6
-        with:
-          path: .build
-          key: seed26-${{ github.sha }}
-      - run: |
-          ./scripts/verify.sh --disable-index-store | while IFS= read -r line; do case $line in "==>"*|Build*|*"Test run with"*) date +"### %T $line";; esac; done
-          date +"### end %T"
-          grep -h "###" "$RUNNER_TEMP"/*.log || true
+          key: build-17F113-${{ github.sha }}

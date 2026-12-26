@@ -26,6 +26,8 @@ Use the repository `verify` skill (`.agents/skills/verify/SKILL.md`; `.claude/sk
 ./scripts/verify.sh
 ```
 
+GitHub Actions runs the same script for every pull request, on the oldest supported macOS and Xcode.
+
 ### Lightweight Hard Budgets (Enforced Without Heavy Telemetry)
 - **Bridge latency:** `< 50 ms` per invocation; always exits `0` on IPC failure.
 - **Idle footprint:** `~0%` idle CPU (event-driven + `kqueue`, no polling timers) and `< 100 MB` resident memory.
