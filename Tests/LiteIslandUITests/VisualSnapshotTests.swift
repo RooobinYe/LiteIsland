@@ -80,7 +80,8 @@ struct VisualSnapshotTests {
     /// The real panel, including its measuring and scrolling, without showing its window.
     @Test("panel", arguments: Scene.allCases)
     func panel(scene: Scene) async throws {
-        let viewModel = IslandViewModel(cards: scene.cards + (scene == .longMarkdown ? PreviewFixtures.mixed : []))
+        let cards = scene.cards + (scene == .longMarkdown ? PreviewFixtures.mixed : [])
+        let viewModel = IslandViewModel(cards: await sorted(cards))
         let panel = panel(showing: viewModel)
         defer { panel.close() }
         // Lets the island measure its content and finish animating.
@@ -175,6 +176,13 @@ struct VisualSnapshotTests {
     }
 
     // MARK: - Rendering
+
+    /// In the order that the app shows them in.
+    private func sorted(_ cards: [SessionCard]) async -> [SessionCard] {
+        let hub = SessionHub()
+        for (agent, cards) in Dictionary(grouping: cards, by: \.agent) { await hub.update(agent: agent, cards: cards) }
+        return await hub.currentCards()
+    }
 
     private func panel(
         showing viewModel: IslandViewModel
