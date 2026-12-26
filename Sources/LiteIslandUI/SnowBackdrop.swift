@@ -103,8 +103,11 @@ private struct SnowfallView: View {
     }
 }
 
-/// Snow on a grid of dots, as on a pixel display. A pure function of time, so nothing has to be
-/// kept between frames, and a resizing island only reveals more or less of it.
+/// Snow on a grid of dots, as on a pixel display. Some flakes stay on the ground for a while, which
+/// is the bottom edge of the island with its rounded corners.
+///
+/// A pure function of time, so nothing has to be kept between frames, and there is already snow on
+/// the ground when the island opens.
 enum Snowfall {
     struct Flake: Equatable {
         var position: CGPoint
@@ -112,10 +115,14 @@ enum Snowfall {
     }
 
     static let cell: CGFloat = 7
-    /// Covers the largest island. Flakes start over at the top after falling through all rows.
+    /// Between the bottom edge and the centers of the flakes that lie on it.
+    private static let groundClearance: CGFloat = 3
+    /// Covers the widest island.
     private static let columns = 84
-    private static let rows = 80
-    /// About one cell in 50 holds a flake.
+    /// Flakes start over at the top after this many rows. The tallest island has 80 of them, and the
+    /// rest gives even the fastest flakes the time to lie on its ground.
+    private static let rows = 150
+    /// About one cell in 50 holds a falling flake.
     private static let count = columns * rows / 50
 
     static func flakes(at time: TimeInterval, in size: CGSize) -> [Flake] {
@@ -125,18 +132,35 @@ enum Snowfall {
             // In rows per second. Large flakes seem closer, and therefore fall faster.
             let speed = Double.random(in: isLarge ? 5...7 : 3...5, using: &random)
             let phase = Double.random(in: 0..<Double(rows), using: &random)
-            let distance = Int(time * speed + phase)
-            let (fall, row) = distance.quotientAndRemainder(dividingBy: rows)
+            let distance = time * speed + phase
+            let fall = Int(distance) / rows
+            let fallen = distance - Double(fall * rows)
 
             // Every fall takes another column, and sways around it.
             var fallRandom = SplitMix64(state: UInt64(fall * count + index))
-            let column = Int.random(in: 0..<columns, using: &fallRandom)
-            let sway = Int((1.5 * sin(Double(row) / 7 + phase)).rounded())
+            let column = CGFloat(Int.random(in: 0..<columns, using: &fallRandom)) + 0.5
+            let landing = (ground(at: column * cell, in: size) / cell - 0.5).rounded()
+            let row = min(fallen.rounded(.down), landing)
+            let x = (column + (1.5 * sin(row / 7 + phase)).rounded()) * cell
+            guard (0..<size.width).contains(x) else { return nil }
+            guard row == landing else {
+                return Flake(position: CGPoint(x: x, y: (row + 0.5) * cell), isLarge: isLarge)
+            }
 
-            let position = CGPoint(x: (CGFloat(column + sway) + 0.5) * cell, y: (CGFloat(row) + 0.5) * cell)
-            guard CGRect(origin: .zero, size: size).contains(position) else { return nil }
-            return Flake(position: position, isLarge: isLarge)
+            // Every other flake melts at once. The others become small before they are gone.
+            let rest = Bool.random(using: &fallRandom) ? Double.random(in: 5...10, using: &fallRandom) : 0
+            let remaining = rest - (fallen - landing) / speed
+            guard remaining > 0 else { return nil }
+            return Flake(position: CGPoint(x: x, y: ground(at: x, in: size)), isLarge: isLarge && remaining > 1)
         }
+    }
+
+    /// The height at which flakes come to lie. It rises along the rounded corners.
+    private static func ground(at x: CGFloat, in size: CGSize) -> CGFloat {
+        let radius = IslandMetrics.rowCornerRadius + IslandMetrics.listInset - groundClearance
+        let fromSide = min(x, size.width - x) - groundClearance
+        let intoCorner = min(max(radius - fromSide, 0), radius)
+        return size.height - groundClearance - radius + (radius * radius - intoCorner * intoCorner).squareRoot()
     }
 }
 

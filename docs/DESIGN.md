@@ -53,6 +53,7 @@ LiteIsland follows **macOS 26+ Human Interface Guidelines (HIG)** with zero cust
 
 ### Snow
 * Snow falls behind the content of the open island, in the list as well as in the finish notice, as in Claude Desktop: dots in two sizes hop down a 7 pt grid, about one cell in 50 holds one, and they are dim enough to never compete with the text. It is the one deliberate decoration in the island, and it is never drawn while the island is collapsed.
+* Half of the flakes stay on the bottom edge for 5 to 10 seconds and then melt. They leave a loose row of dots below the last line of text, like the one on the message box of Claude Desktop, and it follows the rounded corners.
 * A snowflake button at the right end of the bar, in line with the ages of the rows, turns it on and off. It is white while on and muted while off. Snow is on at first, and the choice is remembered for all displays.
 * With Reduce Motion the flakes stand still.
 
