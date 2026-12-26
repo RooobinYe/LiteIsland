@@ -49,7 +49,7 @@ This roadmap is structured as **vertical, independently verifiable milestones** 
   - Strictly decoupled: accepts `collapsedContent` and `expandedContent` SwiftUI closures with zero knowledge of `SessionCard` or agents.
 - Create `LiteIslandUI`:
   - `IslandViewModel` (`@MainActor @Observable`) consuming `SessionHub.stream()`.
-  - `CollapsedNotchView`: monochrome active and total count, only a muted total while every session rests, and invisible without sessions.
+  - `CollapsedNotchView`: active and total count, monochrome unless a session waits, only a muted total while every session rests, and invisible without sessions.
   - `ExpandedSessionListView` & `SessionRowView`: Dark Aqua, white and semantic muted colors, concentric corners (`22 pt` outer / `8 pt` inset / `14 pt` row), flat inset rows, one exchange per card, hover-brightened resting rows, plain-text Markdown reply summary (links non-clickable).
   - SwiftUI `#Preview` fixtures covering idle, single thinking, multi-agent mixed, long Markdown, and error states.
 - Add an offscreen visual snapshot command/test (using `ImageRenderer`) that exports PNGs of collapsed, expanded, and hover/resting states to a temp folder so the `verify` skill can visually inspect UI changes.

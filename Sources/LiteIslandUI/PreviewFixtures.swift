@@ -13,14 +13,14 @@ enum PreviewFixtures {
 
     static let mixed = [
         card(
-            0, "LiteIsland", model: "opus-5.6", .thinking,
-            prompt: "Why does the panel lose key focus after a click?",
-            reply: "Reading `NotchPanel.swift` to see who takes key focus first."
-        ),
-        card(
             1, "api-gateway", model: "gpt-5.5-codex", .waiting,
             prompt: "Drop the legacy session table",
             reply: "The migration is ready. **Approve** running it against the staging database?"
+        ),
+        card(
+            0, "LiteIsland", model: "opus-5.6", .thinking,
+            prompt: "Why does the panel lose key focus after a click?",
+            reply: "Reading `NotchPanel.swift` to see who takes key focus first."
         ),
         card(
             2, "website", model: nil, .done,
