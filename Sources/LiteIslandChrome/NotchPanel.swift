@@ -75,7 +75,7 @@ private final class IslandTrackingView: NSView {
 
 /// The island on a single display.
 @MainActor
-final class NotchPanel<Collapsed: View, Expanded: View, Notice: View> {
+final class NotchPanel<Collapsed: View, Expanded: View, Notice: View, Backdrop: View> {
     /// The pointer stops on the top pixel row, which can land at 0 or 1 depending on rounding.
     private static var edgeBand: CGFloat { 2 }
 
@@ -92,7 +92,8 @@ final class NotchPanel<Collapsed: View, Expanded: View, Notice: View> {
         pointerLocation: @escaping () -> CGPoint = { NSEvent.mouseLocation },
         collapsedContent: @escaping () -> Collapsed,
         expandedContent: @escaping () -> Expanded,
-        noticeContent: @escaping () -> Notice
+        noticeContent: @escaping () -> Notice,
+        backdrop: @escaping (CGFloat) -> Backdrop = { _ in EmptyView() }
     ) {
         state = NotchState(display: display)
         self.pointerLocation = pointerLocation
@@ -102,6 +103,7 @@ final class NotchPanel<Collapsed: View, Expanded: View, Notice: View> {
             collapsedContent: collapsedContent,
             expandedContent: expandedContent,
             noticeContent: noticeContent,
+            backdrop: backdrop,
             onLayoutChange: { [weak self] in self?.apply($0) }
         ))
         // The panel's size is fixed; the content must not try to change it.

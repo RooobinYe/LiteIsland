@@ -21,7 +21,7 @@ LiteIsland follows **macOS 26+ Human Interface Guidelines (HIG)** with zero cust
 * Zen-style top-edge push gesture to expand and smooth spring collapse back into the notch.
 * Taking key focus before forwarding a click so **one click** reliably jumps without requiring a first "activate window" click.
 
-`NotchChrome` accepts two pure SwiftUI view builders (`collapsedContent` and `expandedContent`). It has **zero knowledge** of sessions, agents, or providers—meaning all UI work can be iterated inside Xcode Previews or a normal debug window.
+`NotchChrome` accepts pure SwiftUI view builders (`collapsedContent`, `expandedContent`, `noticeContent`, and a `backdrop` behind the latter two). It has **zero knowledge** of sessions, agents, or providers—meaning all UI work can be iterated inside Xcode Previews or a normal debug window.
 
 ### Displays & Menu Bar Icons
 * Every display has its own island. Without a notch it is a small pill at the top center.
@@ -50,6 +50,11 @@ LiteIsland follows **macOS 26+ Human Interface Guidelines (HIG)** with zero cust
   * Prompt and reply render **inline Markdown**: code is monospaced and orange, bold is bold, struck text recedes. Emphasis is slanted, but Chinese has no italics and gets a medium weight instead. Headings are bold, never larger. Marks that are part of the text stay, as in `2*3*4`, `5~10`, `src/*.swift`, or `__init__.py`.
   * **One text size (13 pt)** for everything, including the counts beside the notch. Weight and brightness set the parts apart. Color appears in few places only: the logo, the `>`, code, and the phase of sessions that need the user, which is yellow for waiting and red for an error, so that neither resembles the orange of the others.
   * Resting rows render in `.secondary` hierarchy and brighten smoothly to white on hover.
+
+### Snow
+* Snow falls behind the content of the open island, in the list as well as in the finish notice, as in Claude Desktop: dots in two sizes hop down a 7 pt grid, about one cell in 50 holds one, and they are dim enough to never compete with the text. It is the one deliberate decoration in the island, and it is never drawn while the island is collapsed.
+* A snowflake button at the right end of the bar, in line with the ages of the rows, turns it on and off. It is white while on and muted while off. Snow is on at first, and the choice is remembered for all displays.
+* With Reduce Motion the flakes stand still.
 
 ### Finish Notice
 * When a session finishes its turn, successfully or not, the island opens by itself with only that session and at most **10 lines** of its reply as compact Markdown (links are plain text, so clicks always route to `FocusRouter`). A turn that the user interrupted opens nothing.

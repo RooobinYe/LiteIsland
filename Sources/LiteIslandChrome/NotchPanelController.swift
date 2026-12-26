@@ -7,24 +7,28 @@ import SwiftUI
 /// Knows nothing about what it displays. `collapsedContent` sits to the left of the notch (only
 /// the bare notch remains while it is empty) and `expandedContent` fills the expanded island,
 /// which scrolls when the content is too tall. `noticeContent` takes its place while the island
-/// opens by itself.
+/// opens by itself. `backdrop` fills the open island behind either of them, including the bar beside
+/// the notch, whose height it receives. It stays in place while the content scrolls.
 @MainActor
-public final class NotchPanelController<Collapsed: View, Expanded: View, Notice: View> {
+public final class NotchPanelController<Collapsed: View, Expanded: View, Notice: View, Backdrop: View> {
     private let collapsedContent: () -> Collapsed
     private let expandedContent: () -> Expanded
     private let noticeContent: () -> Notice
-    private var panels: [CGDirectDisplayID: NotchPanel<Collapsed, Expanded, Notice>] = [:]
+    private let backdrop: (CGFloat) -> Backdrop
+    private var panels: [CGDirectDisplayID: NotchPanel<Collapsed, Expanded, Notice, Backdrop>] = [:]
     private var observers: [Task<Void, Never>] = []
     private var iconLookup: Task<Void, Never>?
 
     public init(
         @ViewBuilder collapsedContent: @escaping () -> Collapsed,
         @ViewBuilder expandedContent: @escaping () -> Expanded,
-        @ViewBuilder noticeContent: @escaping () -> Notice
+        @ViewBuilder noticeContent: @escaping () -> Notice,
+        @ViewBuilder backdrop: @escaping (CGFloat) -> Backdrop
     ) {
         self.collapsedContent = collapsedContent
         self.expandedContent = expandedContent
         self.noticeContent = noticeContent
+        self.backdrop = backdrop
     }
 
     /// Whether the islands are on screen at all. While false they cannot be opened either.
@@ -54,7 +58,7 @@ public final class NotchPanelController<Collapsed: View, Expanded: View, Notice:
 
     static func showNotice(
         for duration: Duration,
-        on panels: [NotchPanel<Collapsed, Expanded, Notice>],
+        on panels: [NotchPanel<Collapsed, Expanded, Notice, Backdrop>],
         pointer: CGPoint,
         prepare: () -> Void
     ) {
@@ -111,7 +115,8 @@ public final class NotchPanelController<Collapsed: View, Expanded: View, Notice:
                 display: display,
                 collapsedContent: collapsedContent,
                 expandedContent: expandedContent,
-                noticeContent: noticeContent
+                noticeContent: noticeContent,
+                backdrop: backdrop
             )
             panel.move(to: display)
             panel.show()
