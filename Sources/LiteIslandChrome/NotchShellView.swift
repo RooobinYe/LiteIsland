@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// What the island on one display currently shows. Measurements come from `NotchShellView`.
+/// What the island currently shows. Measurements come from `NotchShellView`.
 @MainActor @Observable
 final class NotchState {
     enum Mode {
@@ -12,7 +12,6 @@ final class NotchState {
     }
 
     var display: DisplayGeometry
-    var icons: [ClosedRange<CGFloat>] = []
     var mode = Mode.collapsed
 
     var collapsedWidth: CGFloat = 0
@@ -25,12 +24,12 @@ final class NotchState {
     var isExpanded: Bool { mode != .collapsed }
 
     var collapsedLayout: NotchLayout {
-        .collapsed(on: display, contentWidth: collapsedWidth, icons: icons)
+        .collapsed(on: display, contentWidth: collapsedWidth)
     }
 
     var layout: NotchLayout {
         guard isExpanded else { return collapsedLayout }
-        return .expanded(on: display, anchorX: collapsedLayout.anchorX, contentHeight: contentHeight)
+        return .expanded(on: display, contentHeight: contentHeight)
     }
 }
 

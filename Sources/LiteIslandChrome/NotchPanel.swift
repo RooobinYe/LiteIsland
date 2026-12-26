@@ -73,7 +73,7 @@ private final class IslandTrackingView: NSView {
     }
 }
 
-/// The island on a single display.
+/// The island and the window it lives in.
 @MainActor
 final class NotchPanel<Collapsed: View, Expanded: View, Notice: View, Backdrop: View> {
     /// The pointer stops on the top pixel row, which can land at 0 or 1 depending on rounding.
@@ -113,6 +113,7 @@ final class NotchPanel<Collapsed: View, Expanded: View, Notice: View, Backdrop: 
         trackingView.pointer.onMoved = { [weak self] in self?.pointerMoved(to: pointerLocation()) }
         trackingView.pointer.onExited = { [weak self] in self?.pointerExited() }
         window.contentView = trackingView
+        place()
         apply(state.layout)
     }
 
@@ -124,7 +125,7 @@ final class NotchPanel<Collapsed: View, Expanded: View, Notice: View, Backdrop: 
     func move(to display: DisplayGeometry) {
         guard display != state.display else { return }
         state.display = display
-        place(state.layout)
+        place()
         apply(state.layout)
     }
 
@@ -217,8 +218,6 @@ final class NotchPanel<Collapsed: View, Expanded: View, Notice: View, Backdrop: 
     // MARK: - Layout
 
     private func apply(_ layout: NotchLayout) {
-        // Making way for a menu bar icon would pull an open island away from under the pointer.
-        if !state.isExpanded { place(layout) }
         let bounds = trackingView.bounds
         trackingView.islandRect = CGRect(
             x: bounds.midX + layout.offsetX - layout.size.width / 2,
@@ -231,9 +230,8 @@ final class NotchPanel<Collapsed: View, Expanded: View, Notice: View, Backdrop: 
         if state.mode == .expanded, !islandContainsPointer { pointerExited() }
     }
 
-    private func place(_ layout: NotchLayout) {
-        let frame = NotchLayout.panelFrame(on: state.display, anchorX: layout.anchorX)
-        if window.frame != frame { window.setFrame(frame, display: true) }
+    private func place() {
+        window.setFrame(NotchLayout.panelFrame(on: state.display), display: true)
     }
 
     private var islandContainsPointer: Bool {

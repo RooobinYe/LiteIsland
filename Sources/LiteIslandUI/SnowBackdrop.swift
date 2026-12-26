@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Snow that falls behind the content of the open island, and the button in the bar that turns it
-/// on and off. The choice is remembered and applies to every display.
+/// on and off. The choice is remembered.
 public struct SnowBackdrop: View {
     private let barHeight: CGFloat
     @AppStorage("showsSnow") private var showsSnow = true

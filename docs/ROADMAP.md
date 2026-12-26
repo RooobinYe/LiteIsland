@@ -43,7 +43,7 @@ This roadmap is structured as **vertical, independently verifiable milestones** 
 
 **Scope:**
 - Create `LiteIslandChrome`:
-  - `NotchPanelController` (`NSPanel` hugging physical notch geometry; graceful top-center fallback on non-notch displays; multi-display & fullscreen Space support; menu bar icon avoidance).
+  - `NotchPanelController` (`NSPanel` hugging physical notch geometry; only on the display with the notch; fullscreen Space support).
   - Zen-style top-edge push gesture to expand and smooth spring collapse straight back into the notch.
   - Take key focus on click before routing so one click always works.
   - Strictly decoupled: accepts `collapsedContent` and `expandedContent` SwiftUI closures with zero knowledge of `SessionCard` or agents.
@@ -91,12 +91,12 @@ This roadmap is structured as **vertical, independently verifiable milestones** 
 **Scope:**
 - Build the 3-step frameless **Onboarding / Setup & Status** floating window (`docs/DESIGN.md` §3):
   - **Step 1 — Welcome:** Miniature notch + concise value proposition + **Get Started**.
-  - **Step 2 — Permissions:** One card each for **Automation** and **System & App Protection Override** (called Accessibility before macOS 27.0, and Device Control and Data Access before 27.3). Both are completed in System Settings, with a guide attached to its window that follows the user's steps. Live detection marks a card as done and advances once both are granted. Neither is required, so the step can be skipped.
+  - **Step 2 — Permissions:** One card each for **Automation** and **System & App Protection Override** (called Accessibility before macOS 27.0, and Device Control and Data Access before 27.3). Both are completed in System Settings, with a guide attached to its window that follows the user's steps. Live detection marks a card as done and advances once Automation is granted. The second one is marked as optional, and the step can be skipped altogether.
   - **Step 3 — Connect 4 Agents & Try Live:** 4 inset rows (`Claude`, `Codex`, `Antigravity`, `Pi`) rendering an agent-neutral connection state (status, Connect/Disconnect control, path), plus a **Send Test Card** button that puts a card into the notch immediately; clicking the card returns to setup. Detection and installation are provider-owned and arrive in M5: until an agent's provider exists, its live row is shown as unavailable, and the other states are covered by fixtures.
 - Implement the `MenuBarExtra` menu: **Setup & Status…**, **Launch at Login** (`SMAppService.mainApp`), **Capture 30s of Live Events**, **Quit**.
 
 **Done When:**
-- First launch presents the onboarding flow cleanly; granting both permissions auto-advances without manual refresh.
+- First launch presents the onboarding flow cleanly; granting Automation auto-advances without manual refresh.
 - Clicking **Send Test Card** triggers the live notch card; visual snapshots of all 3 steps, including every Step 3 row state, look crisp in Dark/Light contexts.
 - `./scripts/verify.sh` passes.
 

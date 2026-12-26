@@ -16,7 +16,12 @@ struct SetupModelTests {
 
         #expect(model.update(.automation, to: .granted))
         #expect(model.permissionInProgress == nil)
-        #expect(!model.isFullyPermitted)
+    }
+
+    @Test("only Automation is required")
+    func requiredPermissions() {
+        #expect(model(.granted).hasRequiredPermissions)
+        #expect(!model(.needed, .granted).hasRequiredPermissions)
     }
 
     @Test("a terminal that quits ends the request, and it can be requested again once it is back")
@@ -40,6 +45,6 @@ struct SetupModelTests {
 
         #expect(!model.update(.automation, to: .granted))
         #expect(model.update(.systemControl, to: .granted))
-        #expect(model.isFullyPermitted)
+        #expect(model.state(of: .systemControl) == .granted)
     }
 }

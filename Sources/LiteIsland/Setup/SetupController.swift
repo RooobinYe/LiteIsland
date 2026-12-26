@@ -146,11 +146,12 @@ final class SetupController: NSObject, NSWindowDelegate {
         guard model.update(permission, to: state) else { return }
         guidePanel.hide()
         show()
-        guard model.isFullyPermitted else { return }
+        guard model.hasRequiredPermissions else { return }
         Task {
             // Leaves a moment to see that it worked.
             try? await Task.sleep(for: .seconds(1))
-            if model.step == .permissions { model.step = .agents }
+            // The user may have turned to the optional permission in the meantime.
+            if model.step == .permissions, model.permissionInProgress == nil { model.step = .agents }
         }
     }
 

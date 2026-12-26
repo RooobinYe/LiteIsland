@@ -16,18 +16,18 @@ LiteIsland follows **macOS 26+ Human Interface Guidelines (HIG)** with zero cust
 
 ### Chrome / UI Decoupling
 `NotchChrome` is an isolated AppKit shell (`NSPanel`) responsible solely for:
-* Physical notch detection & multi-display geometry (and graceful fallback on non-notch displays).
-* Space & fullscreen presentation (`collectionBehavior`, window level, menu bar icon avoidance).
+* Physical notch detection. The island only exists on the display with the notch.
+* Space & fullscreen presentation (`collectionBehavior`, window level).
 * Zen-style top-edge push gesture to expand and smooth spring collapse back into the notch.
 * Taking key focus before forwarding a click so **one click** reliably jumps without requiring a first "activate window" click.
 
 `NotchChrome` accepts pure SwiftUI view builders (`collapsedContent`, `expandedContent`, `noticeContent`, and a `backdrop` behind the latter two). It has **zero knowledge** of sessions, agents, or providers—meaning all UI work can be iterated inside Xcode Previews or a normal debug window.
 
-### Displays & Menu Bar Icons
-* Every display has its own island. Without a notch it is a small pill at the top center.
+### Display & Menu Bar Icons
+* The island stays on the built-in display with the notch. External displays never get one, so there is none while the lid is closed, nor on a Mac without a notch.
 * The island opens the moment the pointer arrives at the top screen edge anywhere across the collapsed island's visible width, which is derived from the layout and never a fixed number. Crossing it on the way to the menu bar does nothing. It starts closing the moment the pointer leaves, without a grace period.
 * Trigger and motion follow CodeIsland's `slim-fork`, except for its 150 ms closing delay, which felt sluggish: the shape opens with a slight bounce and closes without one, while the content fades in a beat behind it and out well ahead of it.
-* Menu bar icons are located through Accessibility, because macOS 27 no longer gives them separate windows. Without that permission the island does not avoid them, and it never prompts for it. This only matters on displays without a notch, where the pill slides to the nearest gap; beside a notch the island extends to the left only.
+* The collapsed island extends to the left of the notch only. It covers menu bar icons there when the bar is full, because macOS does not let an app move the icons of others: their position is read-only, even with the Accessibility permission.
 
 ### Collapsed State (Idle & Active)
 * **No sessions:** Completely hidden.
@@ -54,14 +54,14 @@ LiteIsland follows **macOS 26+ Human Interface Guidelines (HIG)** with zero cust
 ### Snow
 * Snow falls behind the content of the open island, in the list as well as in the finish notice, as in Claude Desktop: dots in two sizes hop down a 7 pt grid, about one cell in 50 holds one, and they are dim enough to never compete with the text. It is the one deliberate decoration in the island, and it is never drawn while the island is collapsed.
 * Half of the flakes stay on the bottom edge for 5 to 10 seconds and then melt. They leave a loose row of dots below the last line of text, like the one on the message box of Claude Desktop, and it follows the rounded corners.
-* A snowflake button at the right end of the bar, in line with the ages of the rows, turns it on and off. It is white while on and muted while off. Snow is on at first, and the choice is remembered for all displays.
+* A snowflake button at the right end of the bar, in line with the ages of the rows, turns it on and off. It is white while on and muted while off. Snow is on at first, and the choice is remembered.
 * With Reduce Motion the flakes stand still.
 
 ### Finish Notice
 * When a session finishes its turn, successfully or not, the island opens by itself with only that session and at most **10 lines** of its reply as compact Markdown (links are plain text, so clicks always route to `FocusRouter`). A turn that the user interrupted opens nothing.
 * **Code blocks** have no box around them. The font and the colors set them apart. Common languages are colored by a small highlighter of our own, in soft colors that avoid the yellow and red of the phases; code without a known language stays plain. A library is not worth it for 10 lines, since most run a JavaScript engine.
 * It closes after 8 seconds, or as soon as the session goes on. While the pointer is inside it stays open, and it closes once the pointer leaves. Pushing the top edge turns it into the full list.
-* It appears only on the display with the pointer, where it takes over from a notice on another display. If the rest of the reply arrives late, it is filled in. It never replaces what the user is looking at: an open list, or a notice under the pointer.
+* If the rest of the reply arrives late, it is filled in. It never replaces what the user is looking at: an open list, or a notice under the pointer.
 
 ---
 
@@ -72,7 +72,7 @@ Inspired by OpenAI **Skydive** on macOS, LiteIsland replaces a traditional multi
 ### Visual Principles
 * Frameless/minimal-chrome centered floating window using Liquid Glass / native vibrancy, generous whitespace, crisp SF Pro typography, and fluid step transitions.
 * **Zero prompt-bombing:** Never trigger macOS system permission dialogs automatically on app launch. Always explain *why* in one plain sentence before opening System Settings.
-* **Live Reactivity:** Permissions are polled while Step 2 is visible. The moment one is granted, its card shows **Done ✓** in the regular text color and the window returns to the front. Once both are granted, it advances by itself.
+* **Live Reactivity:** Permissions are polled while Step 2 is visible. The moment one is granted, its card shows **Done ✓** in the regular text color and the window returns to the front. Once Automation is granted, it advances by itself.
 
 ### The 3 Steps
 
@@ -82,7 +82,7 @@ Inspired by OpenAI **Skydive** on macOS, LiteIsland replaces a traditional multi
    * Primary action: **Get Started**.
 
 2. **Step 2 — Permissions**
-   * Two cards, each with one plain sentence and an **Allow** button: **Automation** selects the exact terminal tab, **System & App Protection Override** picks the right window of a desktop app. All text is English, like the rest of the app, even where System Settings is not.
+   * Two cards, each with one plain sentence and an **Allow** button: **Automation** selects the exact terminal tab, **System & App Protection Override** picks the right window of a desktop app. The latter is marked **Optional**: setup counts as complete without it, and its card says that no agent needs it yet, because Claude and Codex open the exact conversation through a deep link. All text is English, like the rest of the app, even where System Settings is not.
    * **Allow** opens the matching page of System Settings and turns the card into a dashed *Complete in System Settings* slot.
    * A **guide** attaches to the System Settings window (right side, or left where the display ends). It hangs on that window as if by a spring, slightly overshooting when the window stops or a dialog needs more room (rigid with Reduce Motion). It lists the steps, highlights the current one, and follows the dialogs that open. macOS lists LiteIsland under *Recently Requested* for a while after its launch, so the guide points there first. Only once the user opens the file chooser instead does it offer LiteIsland's icon to drag into it. It shows only while System Settings is in front; its back button gives up and returns to setup.
    * Automation can only be granted after macOS has asked, so its **Allow** also triggers that prompt. This needs the terminal to be running; until then the card says so.
