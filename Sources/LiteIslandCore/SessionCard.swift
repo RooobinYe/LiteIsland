@@ -125,3 +125,7 @@ public struct SessionCard: Identifiable, Sendable, Hashable {
         self.finishedAt = finishedAt
     }
 }
+
+extension SessionCard {
+    public var temporaryMeasurement: Int { title.count }
+}

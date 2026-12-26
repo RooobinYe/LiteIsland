@@ -18,6 +18,10 @@ jobs:
     runs-on: xcode-27
     timeout-minutes: 10
     steps:
+      # The first use of the toolchain on a new machine is slow, so it overlaps with the setup.
+      - run: |
+          mkdir "$RUNNER_TEMP/warm-up" && cd "$RUNNER_TEMP/warm-up"
+          nohup sh -c 'swift package init --name WarmUp && swift test' >/dev/null 2>&1 &
       - uses: actions/checkout@v7
       - id: xcode
         run: echo "build=$(defaults read /Applications/Xcode.app/Contents/version ProductBuildVersion)" >> "$GITHUB_OUTPUT"

@@ -7,22 +7,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        variant: [none, build, read, both]
+        variant: [test, build]
+        round: [1, 2]
     steps:
       - run: |
-          cat > "$RUNNER_TEMP/build.sh" <<'S'
-          mkdir -p "$RUNNER_TEMP/warm" && cd "$RUNNER_TEMP/warm" && swift package init --name Warm && swift test --disable-index-store
-          date +"### warm build done %T"
-          S
-          cat > "$RUNNER_TEMP/read.sh" <<'S'
-          D=/Applications/Xcode.app/Contents
-          T=$D/Developer/Toolchains/XcodeDefault.xctoolchain/usr
-          find -L $T/bin $T/lib/swift/pm $T/lib/swift/host $T/libexec $D/SharedFrameworks/SwiftBuild.framework -type f -print0 | xargs -0 -P 8 -n 20 cat > /dev/null
-          date +"### warm read done %T"
-          S
           date +"### start %T"
-          case ${{ matrix.variant }} in build|both) nohup bash "$RUNNER_TEMP/build.sh" > "$RUNNER_TEMP/build.log" 2>&1 & ;; esac
-          case ${{ matrix.variant }} in read|both) nohup bash "$RUNNER_TEMP/read.sh" > "$RUNNER_TEMP/read.log" 2>&1 & ;; esac
+          mkdir "$RUNNER_TEMP/warm" && cd "$RUNNER_TEMP/warm"
+          nohup sh -c 'swift package init --name Warm && swift ${{ matrix.variant }} --disable-index-store; date +"### warm done %T"' > ../warm.log 2>&1 &
       - uses: actions/checkout@v7
       - run: python3 scripts/stamp_sources.py
       - uses: actions/cache/restore@v6
