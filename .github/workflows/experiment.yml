@@ -7,8 +7,22 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        variant: [pieces, native, localcache]
+        variant: [none, build, read, both]
     steps:
+      - run: |
+          cat > "$RUNNER_TEMP/build.sh" <<'S'
+          mkdir -p "$RUNNER_TEMP/warm" && cd "$RUNNER_TEMP/warm" && swift package init --name Warm && swift test --disable-index-store
+          date +"### warm build done %T"
+          S
+          cat > "$RUNNER_TEMP/read.sh" <<'S'
+          D=/Applications/Xcode.app/Contents
+          T=$D/Developer/Toolchains/XcodeDefault.xctoolchain/usr
+          find -L $T/bin $T/lib/swift/pm $T/lib/swift/host $T/libexec $D/SharedFrameworks/SwiftBuild.framework -type f -print0 | xargs -0 -P 8 -n 20 cat > /dev/null
+          date +"### warm read done %T"
+          S
+          date +"### start %T"
+          case ${{ matrix.variant }} in build|both) nohup bash "$RUNNER_TEMP/build.sh" > "$RUNNER_TEMP/build.log" 2>&1 & ;; esac
+          case ${{ matrix.variant }} in read|both) nohup bash "$RUNNER_TEMP/read.sh" > "$RUNNER_TEMP/read.log" 2>&1 & ;; esac
       - uses: actions/checkout@v7
       - run: python3 scripts/stamp_sources.py
       - uses: actions/cache/restore@v6
@@ -16,36 +30,7 @@ jobs:
           path: .build
           key: build-27A9275-none
           restore-keys: build-27A9275-
-      - if: matrix.variant == 'pieces'
-        run: |
-          sysctl -n hw.ncpu hw.memsize machdep.cpu.brand_string
-          t() { echo "### $*"; /usr/bin/time -p "$@" 2>&1 | tail -4; }
-          t xcrun --find swift
-          t swiftc --version
-          t swift package --version
-          t swift package describe --type json
-          t swift package describe --type json
-          t swift build --build-tests --disable-index-store
-          t swift build --build-tests --disable-index-store
-          t swift test --skip-build --filter '^LiteIslandCoreTests\.'
-          t swift test --skip-build --filter '^LiteIslandCoreTests\.'
-      - if: matrix.variant == 'native'
-        run: |
-          t() { echo "### $*"; /usr/bin/time -p "$@" 2>&1 | tail -4; }
-          rm -rf .build
-          t swift build --build-system native --build-tests --disable-index-store
-          sudo purge
-          t swift build --build-system native --build-tests --disable-index-store
-          t swift test --build-system native --skip-build --filter '^LiteIslandCoreTests\.'
-      - if: matrix.variant == 'localcache'
-        run: |
-          t() { echo "### $*"; /usr/bin/time -p "$@" 2>&1 | tail -4; }
-          t swift build --build-tests --disable-index-store --manifest-cache local
-          sudo purge
-          t swift build --build-tests --disable-index-store --manifest-cache local
-          sudo purge
-          t env -i HOME="$HOME" PATH="$PATH" swift build --build-tests --disable-index-store --manifest-cache local
-          sudo purge
-          t env -i HOME="$HOME" PATH="$PATH" swift build --build-tests --disable-index-store --manifest-cache local
-          sudo purge
-          t env -i HOME="$HOME" PATH="$PATH" swift build --build-tests --disable-index-store --manifest-cache local --disable-sandbox
+      - run: |
+          ./scripts/verify.sh --disable-index-store | while IFS= read -r line; do case $line in "==>"*|Build*|*"Test run with"*) date +"### %T $line";; esac; done
+          date +"### end %T"
+          grep -h "###" "$RUNNER_TEMP"/*.log || true
