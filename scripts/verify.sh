@@ -35,20 +35,22 @@ echo "==> [2/4] swift build"
 swift build --build-tests "$@"
 
 echo "==> [3/4] swift test"
-# The UI tests mostly wait for animations, so they run alongside all others. Both only read the
-# finished build, which makes it safe to ignore its lock.
-UI_LOG="$(mktemp)"
-trap 'rm -f "$UI_LOG"' EXIT
-swift test --skip-build --ignore-lock --filter '^LiteIslandUITests\.' >"$UI_LOG" 2>&1 &
-UI_TESTS=$!
-FAILED=0
-swift test --skip-build --ignore-lock --skip '^LiteIslandUITests\.' || FAILED=1
-wait "$UI_TESTS" || FAILED=1
-cat "$UI_LOG"
-if [ "$FAILED" -ne 0 ]; then
-  echo "ERROR: Tests failed"
-  exit 1
-fi
+# Every test target gets a process of its own, because tests that wait for programs would starve the
+# time limits of others. They only read the finished build, which makes it safe to ignore its lock.
+run_tests() {
+  local log
+  log="$(mktemp)"
+  local status=0
+  swift test --skip-build --ignore-lock --filter "^$1\\." >"$log" 2>&1 || status=1
+  # At once, so that the output of parallel targets does not mix.
+  cat "$log"
+  rm -f "$log"
+  [ "$status" -eq 0 ] || echo "ERROR: $1 failed"
+  return "$status"
+}
+export -f run_tests
+# The UI tests take the longest, so they start first.
+{ echo LiteIslandUITests; ls Tests | grep -v '^LiteIslandUITests$'; } | xargs -P 3 -I{} bash -c 'run_tests {}'
 
 # Runs alone, because other work would distort the latency.
 echo "==> [4/4] liteisland-bridge edge cases & latency budget (< 50 ms)"
