@@ -1,21 +1,11 @@
 #!/usr/bin/env bash
+# Builds, tests, and checks everything. Arguments are passed on to `swift build`.
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT_DIR"
 
-echo "==> [1/4] swift build"
-swift build
-
-echo "==> [2/4] swift test"
-swift test
-
-echo "==> [3/4] liteisland-bridge edge cases & latency budget (< 50 ms)"
-BRIDGE_BIN="$(swift build --show-bin-path)/liteisland-bridge"
-test -x "$BRIDGE_BIN"
-python3 scripts/verify_bridge.py "$BRIDGE_BIN"
-
-echo "==> [4/4] architecture & security boundary checks"
+echo "==> [1/4] architecture & security boundary checks"
 # Forbidden Screen Recording / unsafe shell patterns in Sources/
 if grep -rnE "CGPreflightScreenCaptureAccess|CGRequestScreenCaptureAccess|SCShareableContent|/bin/sh.*-c" Sources/ 2>/dev/null; then
   echo "ERROR: Forbidden permission or shell interpolation pattern detected in Sources/"
@@ -40,5 +30,30 @@ if [ -n "$AGENT_REFERENCES" ]; then
   echo "$AGENT_REFERENCES"
   exit 1
 fi
+
+echo "==> [2/4] swift build"
+swift build --build-tests "$@"
+
+echo "==> [3/4] swift test"
+# Every test target gets a process of its own, because tests that wait for programs would starve the
+# time limits of others. They only read the finished build, which makes it safe to ignore its lock.
+run_tests() {
+  local log
+  log="$(mktemp)"
+  local status=0
+  swift test --skip-build --ignore-lock --filter "^$1\\." >"$log" 2>&1 || status=1
+  # At once, so that the output of parallel targets does not mix.
+  cat "$log"
+  rm -f "$log"
+  [ "$status" -eq 0 ] || echo "ERROR: $1 failed"
+  return "$status"
+}
+export -f run_tests
+# The UI tests take the longest, so they start first.
+{ echo LiteIslandUITests; ls Tests | grep -v '^LiteIslandUITests$'; } | xargs -P 3 -I{} bash -c 'run_tests {}'
+
+# Runs alone, because other work would distort the latency.
+echo "==> [4/4] liteisland-bridge edge cases & latency budget (< 50 ms)"
+python3 scripts/verify_bridge.py .build/debug/liteisland-bridge
 
 echo "==> ALL VERIFICATION CHECKS PASSED"

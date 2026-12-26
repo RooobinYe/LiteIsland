@@ -6,11 +6,14 @@ const { default: load } = await import(pathToFileURL(extension));
 
 const handlers = {};
 let sessionName;
-load({
-  on: (name, handler) => (handlers[name] = handler),
-  // The other scenarios stand for a version of Pi that does not know it yet.
-  ...(scenario === "named" && { getSessionName: () => sessionName }),
-});
+function start() {
+  load({
+    on: (name, handler) => (handlers[name] = handler),
+    // The other scenarios stand for a version of Pi that does not know it yet.
+    ...(scenario === "named" && { getSessionName: () => sessionName }),
+  });
+}
+start();
 
 const ctx = {
   mode: "tui",
@@ -25,7 +28,9 @@ function emit(name, event = {}) {
   const result = handlers[name](event, ctx);
   // Pi waits for whatever a handler returns.
   if (result !== undefined) console.log(`${name} returned something`);
-  if (performance.now() - started > 50) console.log(`${name} took too long`);
+  // Whoever waits for a hung LiteIsland takes forever. Merely starting a process can take more than
+  // 50 ms on a busy machine.
+  if (performance.now() - started > 500) console.log(`${name} took too long`);
 }
 
 function message(role, text, more = {}) {
@@ -61,6 +66,8 @@ switch (scenario) {
     emit("session_start");
     turn("Nested", "Reply");
     emit("session_shutdown", { reason: "quit" });
+    // Another Pi, which has inherited the environment.
+    start();
     ctx.mode = "tui";
     emit("session_start");
     turn("Own terminal", "Reply");

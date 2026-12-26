@@ -1,0 +1,46 @@
+name: Verify
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    # The oldest macOS and Xcode that are supported, which nobody uses locally. It also is much
+    # faster than xcode-27.
+    runs-on: macos-26
+    timeout-minutes: 10
+    steps:
+      # The first build on a new machine is slow to start, so a dummy one overlaps with the setup.
+      - name: Warm up Swift
+        run: |
+          mkdir "$RUNNER_TEMP/warm-up" && cd "$RUNNER_TEMP/warm-up"
+          nohup sh -c 'swift package init --name WarmUp && swift test' >/dev/null 2>&1 &
+      - uses: actions/checkout@v7
+      - name: Find Xcode's version
+        id: xcode
+        run: echo "build=$(defaults read /Applications/Xcode.app/Contents/version ProductBuildVersion)" >> "$GITHUB_OUTPUT"
+      - run: python3 scripts/stamp_sources.py
+      # Pull requests build on top of main's latest build. Main itself always builds from scratch, so
+      # that a stale build never hides an error for good.
+      - if: github.event_name == 'pull_request'
+        uses: actions/cache/restore@v6
+        with:
+          path: .build
+          key: build-${{ steps.xcode.outputs.build }}-${{ github.sha }}
+          restore-keys: build-${{ steps.xcode.outputs.build }}-
+      # Only editors need the index.
+      - run: ./scripts/verify.sh --disable-index-store
+      - if: github.event_name == 'push'
+        uses: actions/cache/save@v6
+        with:
+          path: .build
+          key: build-${{ steps.xcode.outputs.build }}-${{ github.sha }}

@@ -209,10 +209,12 @@ struct CodexProviderTests {
 
     @Test("looks up real processes")
     func liveLookup() throws {
-        // The way Codex starts the server. The shell has to stay around, hence the second command.
+        // The way Codex starts the server. The shell waits by itself, because a program that it started
+        // would outlive it, and keep the output of the tests open.
         let server = Process()
         server.executableURL = URL(filePath: "/bin/sh")
-        server.arguments = ["-c", "sleep 60; true", "codex", "app-server", "--listen", "unix://"]
+        server.arguments = ["-c", "read _; true", "codex", "app-server", "--listen", "unix://"]
+        server.standardInput = Pipe()
         try server.run()
         let other = try sleeper()
         defer { [server, other].forEach { kill($0.processIdentifier, SIGKILL) } }
