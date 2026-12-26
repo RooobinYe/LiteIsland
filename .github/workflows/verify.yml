@@ -19,4 +19,20 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
-      - run: ./scripts/verify.sh
+      - id: xcode
+        run: echo "build=$(defaults read /Applications/Xcode.app/Contents/version ProductBuildVersion)" >> "$GITHUB_OUTPUT"
+      # Pull requests build on top of the latest build of main. Main itself always builds from
+      # scratch, so a stale cache can never hide a broken build for good.
+      - run: python3 scripts/stamp_sources.py
+      - if: github.event_name == 'pull_request'
+        uses: actions/cache/restore@v6
+        with:
+          path: .build
+          key: build-${{ steps.xcode.outputs.build }}-${{ github.sha }}
+          restore-keys: build-${{ steps.xcode.outputs.build }}-
+      # The index is only useful to editors.
+      - run: ./scripts/verify.sh --disable-index-store
+      - uses: actions/cache/save@v6
+        with:
+          path: .build
+          key: build-${{ steps.xcode.outputs.build }}-${{ github.sha }}

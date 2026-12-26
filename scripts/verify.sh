@@ -1,21 +1,11 @@
 #!/usr/bin/env bash
+# Builds, tests, and checks everything. Arguments are passed on to `swift build`.
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT_DIR"
 
-echo "==> [1/4] swift build"
-swift build
-
-echo "==> [2/4] swift test"
-swift test
-
-echo "==> [3/4] liteisland-bridge edge cases & latency budget (< 50 ms)"
-BRIDGE_BIN="$(swift build --show-bin-path)/liteisland-bridge"
-test -x "$BRIDGE_BIN"
-python3 scripts/verify_bridge.py "$BRIDGE_BIN"
-
-echo "==> [4/4] architecture & security boundary checks"
+echo "==> [1/4] architecture & security boundary checks"
 # Forbidden Screen Recording / unsafe shell patterns in Sources/
 if grep -rnE "CGPreflightScreenCaptureAccess|CGRequestScreenCaptureAccess|SCShareableContent|/bin/sh.*-c" Sources/ 2>/dev/null; then
   echo "ERROR: Forbidden permission or shell interpolation pattern detected in Sources/"
@@ -40,5 +30,28 @@ if [ -n "$AGENT_REFERENCES" ]; then
   echo "$AGENT_REFERENCES"
   exit 1
 fi
+
+echo "==> [2/4] swift build"
+swift build --build-tests "$@"
+
+echo "==> [3/4] swift test"
+# The UI tests mostly wait for animations, so they run alongside all others. Both only read the
+# finished build, which makes it safe to ignore its lock.
+UI_LOG="$(mktemp)"
+trap 'rm -f "$UI_LOG"' EXIT
+swift test --skip-build --ignore-lock --filter '^LiteIslandUITests\.' >"$UI_LOG" 2>&1 &
+UI_TESTS=$!
+FAILED=0
+swift test --skip-build --ignore-lock --skip '^LiteIslandUITests\.' || FAILED=1
+wait "$UI_TESTS" || FAILED=1
+cat "$UI_LOG"
+if [ "$FAILED" -ne 0 ]; then
+  echo "ERROR: Tests failed"
+  exit 1
+fi
+
+# Runs alone, because other work would distort the latency.
+echo "==> [4/4] liteisland-bridge edge cases & latency budget (< 50 ms)"
+python3 scripts/verify_bridge.py .build/debug/liteisland-bridge
 
 echo "==> ALL VERIFICATION CHECKS PASSED"
