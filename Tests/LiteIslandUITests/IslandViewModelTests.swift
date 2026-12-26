@@ -64,11 +64,11 @@ struct IslandViewModelTests {
     }
 
     @Test("tells the age of a phase in its largest unit", arguments: [
-        (0, nil), (58, nil), (60, "1m"), (59 * 60 + 58, "59m"), (60 * 60, "1h"), (26 * 60 * 60, "1d"),
+        (0, "just"), (58, "just"), (60, "1m"), (59 * 60 + 58, "59m"), (60 * 60, "1h"), (26 * 60 * 60, "1d"),
         // The clock was set back.
-        (-600, nil),
-    ] as [(TimeInterval, String?)])
-    func age(seconds: TimeInterval, expected: String?) {
+        (-600, "just"),
+    ] as [(TimeInterval, String)])
+    func age(seconds: TimeInterval, expected: String) {
         let card = SessionCard(id: "a", agent: AgentKind.allCases[0], title: "", phase: .thinking, updatedAt: .now)
         #expect(card.age(at: card.updatedAt.addingTimeInterval(seconds)) == expected)
     }
