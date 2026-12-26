@@ -33,7 +33,7 @@ LiteIsland follows **macOS 26+ Human Interface Guidelines (HIG)** with zero cust
 * **No sessions:** Completely hidden.
 * **Only resting sessions:** Just their number, muted, so that it is clear that a push opens the list.
 * **Active sessions:** Only the active and total session counts, as `2 / 4`, to the left of the notch: active in white, the rest muted. No activity dot or animation, since the white number already appears only while a session is active.
-* **Waiting sessions:** The active count is yellow instead of white for as long as any session waits for the user. Nothing else changes: no bell, dot, or animation.
+* **Waiting sessions:** The active count is yellow instead of white for as long as any session waits for the user. It is the only color beside the notch, and nothing else changes: no bell, dot, or animation.
 
 ### Expanded State (Inset Session List)
 * **Order:** Sessions that wait for the user come first, then those that think, then the resting ones, each group by its latest change of phase or prompt.
@@ -45,7 +45,7 @@ LiteIsland follows **macOS 26+ Human Interface Guidelines (HIG)** with zero cust
   * Header line: project name + model label (muted) + phase, as plain text.
   * Body: the user's prompt on a single line (muted) behind an orange `>`, as on a command line, then at most **2 lines** of the reply as running text, without headings, code blocks, and tables. The sign tells the two apart even on a muted card.
   * Prompt and reply render **inline Markdown**: code is monospaced and orange, bold is bold, struck text recedes. Emphasis is slanted, but Chinese has no italics and gets a medium weight instead. Headings are bold, never larger.
-  * **One text size (13 pt)** for everything, including the counts beside the notch. Weight and brightness set the parts apart. Color appears in few places only: the logo, the `>`, code, and the phase of sessions that need the user, which is yellow for waiting and red for an error, so that neither resembles the orange of the others. The active count beside the notch shares the yellow.
+  * **One text size (13 pt)** for everything, including the counts beside the notch. Weight and brightness set the parts apart. Color appears in few places only: the logo, the `>`, code, and the phase of sessions that need the user, which is yellow for waiting and red for an error, so that neither resembles the orange of the others.
   * Resting rows render in `.secondary` hierarchy and brighten smoothly to white on hover.
 
 ### Finish Notice
