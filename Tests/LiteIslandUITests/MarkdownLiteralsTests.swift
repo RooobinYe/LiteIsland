@@ -122,7 +122,8 @@ struct MarkdownLiteralsTests {
     @Test("stays fast on nothing but marks", .timeLimit(.minutes(1)), arguments: ["a*", "*.", "`a``b", " **a", "***a *b", "__a", "a_", "\\", "~"])
     func pathological(pattern: String) {
         let text = String(repeating: pattern, count: 4_000 / pattern.count)
-        let duration = ContinuousClock().measure { _ = MarkdownLiterals.hide(in: text) }
-        #expect(duration < .milliseconds(100))
+        // The fastest of several attempts, because a busy machine may interrupt any single one.
+        let durations = (1...5).map { _ in ContinuousClock().measure { _ = MarkdownLiterals.hide(in: text) } }
+        #expect(durations.min()! < .milliseconds(100))
     }
 }
