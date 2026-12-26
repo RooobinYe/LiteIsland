@@ -19,7 +19,9 @@ final class IslandCoordinator {
     private let hub = SessionHub()
     let viewModel = IslandViewModel()
     private let focusRouter = FocusRouter()
-    private var notch: NotchPanelController<CollapsedNotchView, ExpandedSessionListView, FinishedSessionView>?
+    private var notch: NotchPanelController<
+        CollapsedNotchView, ExpandedSessionListView, FinishedSessionView, SnowBackdrop
+    >?
     private(set) var transport: HookTransport?
     private(set) var isCapturing = false
     /// Signs that an agent has changed its hooks since LiteIsland was built.
@@ -78,6 +80,8 @@ final class IslandCoordinator {
             ExpandedSessionListView(viewModel: viewModel) { card in self?.open(card) }
         } noticeContent: { [viewModel, weak self] in
             FinishedSessionView(viewModel: viewModel) { card in self?.open(card) }
+        } backdrop: { barHeight in
+            SnowBackdrop(barHeight: barHeight)
         }
         self.notch = notch
 

@@ -122,6 +122,15 @@ struct VisualSnapshotTests {
         try save(panel.renderContent(), as: "panel-reordered-2-opened-again")
     }
 
+    @Test("snow", arguments: [true, false])
+    func snow(isShown: Bool) throws {
+        let backdrop = SnowBackdropContent(barHeight: Self.notched.barHeight, showsSnow: .constant(isShown))
+            .frame(width: 580, height: 240)
+            .background(.black)
+            .environment(\.colorScheme, .dark)
+        try save(backdrop, as: "snow-\(isShown ? "on" : "off")")
+    }
+
     @Test("setup")
     func setup() throws {
         for (name, model) in PreviewFixtures.setups {
@@ -158,7 +167,7 @@ struct VisualSnapshotTests {
         let shell = NotchShellView(
             state: state,
             collapsedContent: { Color.clear.frame(width: 36, height: 10) },
-            expandedContent: { EmptyView() }, noticeContent: { EmptyView() },
+            expandedContent: { EmptyView() }, noticeContent: { EmptyView() }, backdrop: { _ in EmptyView() },
             onLayoutChange: { _ in }
         )
         let reference = layout.shape.fill(.black)
@@ -187,13 +196,14 @@ struct VisualSnapshotTests {
 
     private func panel(
         showing viewModel: IslandViewModel
-    ) -> NotchPanel<CollapsedNotchView, ExpandedSessionListView, FinishedSessionView> {
+    ) -> NotchPanel<CollapsedNotchView, ExpandedSessionListView, FinishedSessionView, SnowBackdrop> {
         NotchPanel(
             display: Self.notched,
             pointerLocation: { CGPoint(x: 756, y: 982) },
             collapsedContent: { CollapsedNotchView(viewModel: viewModel) },
             expandedContent: { ExpandedSessionListView(viewModel: viewModel, onSelect: { _ in }) },
-            noticeContent: { FinishedSessionView(viewModel: viewModel, onSelect: { _ in }) }
+            noticeContent: { FinishedSessionView(viewModel: viewModel, onSelect: { _ in }) },
+            backdrop: { SnowBackdrop(barHeight: $0) }
         )
     }
 
@@ -203,7 +213,8 @@ struct VisualSnapshotTests {
         // The view is drawn before it could report any measurements.
         state.collapsedWidth = NSHostingController(rootView: content).view.fittingSize.width
         return NotchShellView(
-            state: state, collapsedContent: { content }, expandedContent: { EmptyView() }, noticeContent: { EmptyView() }, onLayoutChange: { _ in }
+            state: state, collapsedContent: { content }, expandedContent: { EmptyView() }, noticeContent: { EmptyView() },
+            backdrop: { _ in EmptyView() }, onLayoutChange: { _ in }
         )
         .frame(width: 400, height: 48)
         .overlay(alignment: .top) {

@@ -58,11 +58,13 @@ private extension AnyTransition {
 }
 
 /// Draws the island at the top center of its panel and measures the content placed in it.
-struct NotchShellView<Collapsed: View, Expanded: View, Notice: View>: View {
+struct NotchShellView<Collapsed: View, Expanded: View, Notice: View, Backdrop: View>: View {
     let state: NotchState
     let collapsedContent: () -> Collapsed
     let expandedContent: () -> Expanded
     let noticeContent: () -> Notice
+    /// Fills the open island behind its content, including the bar, whose height it receives.
+    let backdrop: (CGFloat) -> Backdrop
     /// Called with the layout the island is settling into, not with animation frames.
     let onLayoutChange: (NotchLayout) -> Void
 
@@ -80,6 +82,9 @@ struct NotchShellView<Collapsed: View, Expanded: View, Notice: View>: View {
             }
         }
         .frame(width: layout.size.width, height: layout.size.height, alignment: .top)
+        .background {
+            if state.isExpanded { backdrop(state.display.barHeight).transition(.islandContent) }
+        }
         .clipShape(layout.shape)
         // The only black layer. A second one, even of the same shape, doubles the antialiased
         // edge pixels, which makes the curves look jagged.

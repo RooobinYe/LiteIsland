@@ -135,7 +135,7 @@ struct NotchPanelTests {
         #expect(list.midX == panel.frame.width / 2)
     }
 
-    private func panel(pointer: @escaping () -> CGPoint) -> NotchPanel<EmptyView, EmptyView, Color> {
+    private func panel(pointer: @escaping () -> CGPoint) -> NotchPanel<EmptyView, EmptyView, Color, EmptyView> {
         NotchPanel(
             display: panel.state.display, pointerLocation: pointer,
             collapsedContent: { EmptyView() }, expandedContent: { EmptyView() }, noticeContent: { Color.clear }
