@@ -102,6 +102,17 @@ struct PiSessionTests {
         #expect(session.card == expected)
     }
 
+    @Test("neither a new model nor a new name hides why a turn failed", arguments: [PiHook.modelChange, .rename])
+    func changeAfterError(hook: PiHook) throws {
+        var session = try #require(PiSession(startingWith: event(.message, ["role": "user", "prompt": "Hi"])))
+        // The extension keeps sending the text from before the error.
+        session.apply(try event(.settled, ["reason": "error", "reply": "Let me look", "error": "Overloaded"], at: 1))
+        let before = session.card
+        #expect(before.exchange.replySummary == "Overloaded")
+        session.apply(try event(hook, ["prompt": "Hi", "reply": "Let me look"], at: 2))
+        #expect(session.card == before)
+    }
+
     @Test("a session can get a name and lose it, even between turns")
     func name() throws {
         var session = try #require(PiSession(startingWith: event(.message, ["role": "user"])))

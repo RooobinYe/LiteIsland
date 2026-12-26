@@ -60,7 +60,7 @@ enum CodexTranscript {
     }
 }
 
-/// Codex's list of all conversations, with one line for every name that one was given.
+/// Codex's list of all conversations. Every name that one is given adds a line at the end.
 enum CodexIndex {
     static let path = URL.homeDirectory.appending(path: ".codex/session_index.jsonl").path(percentEncoded: false)
 
@@ -70,16 +70,13 @@ enum CodexIndex {
     }
 
     static func title(of sessionID: String, in window: Data) -> String? {
-        // The dates are in UTC and of one format, so that their text sorts like the dates themselves.
         TranscriptTail.entries(Entry.self, in: window, containing: sessionID)
-            .filter { $0.id == sessionID }
-            .max { $0.updated_at < $1.updated_at }
+            .first { $0.id == sessionID }
             .flatMap { CardText.singleLine($0.thread_name) }
     }
 
     private struct Entry: Decodable {
         var id: String
         var thread_name: String
-        var updated_at: String
     }
 }

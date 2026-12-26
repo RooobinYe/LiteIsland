@@ -84,7 +84,8 @@ struct PiSession: AgentSession {
             }
             finishedAt = event.outcome == .interrupted ? nil : event.date
         case .modelChange, .rename, .shutdown:
-            break
+            // Not part of a turn. The reply that goes along would replace the error of a failed one.
+            return
         }
         exchange.prompt = event.prompt ?? exchange.prompt
         exchange.replySummary = event.reply ?? exchange.replySummary

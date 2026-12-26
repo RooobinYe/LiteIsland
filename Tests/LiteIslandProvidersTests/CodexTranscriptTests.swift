@@ -38,8 +38,8 @@ struct CodexTranscriptTests {
         let index = Data(#"""
         {"id":"a","thread_name":"First","updated_at":"2026-01-02T10:00:00.5Z"}
         {"id":"b","thread_name":"Mentions a","updated_at":"2026-01-05T10:00:00.5Z"}
+        {"id":"a","thread_name":"Second","updated_at":"2026-01-04T10:00:00Z"}
         {"id":"a","thread_name":"Latest\nname","updated_at":"2026-01-04T10:00:00.5Z"}
-        {"id":"a","thread_name":"Second","updated_at":"2026-01-03T10:00:00.5Z"}
         {"id":"c","thread_name":" ","updated_at":"2026-01-03T10:00:00.5Z"}
         {"id":"a","thread
         """#.utf8)
