@@ -6,11 +6,14 @@ const { default: load } = await import(pathToFileURL(extension));
 
 const handlers = {};
 let sessionName;
-load({
-  on: (name, handler) => (handlers[name] = handler),
-  // The other scenarios stand for a version of Pi that does not know it yet.
-  ...(scenario === "named" && { getSessionName: () => sessionName }),
-});
+function start() {
+  load({
+    on: (name, handler) => (handlers[name] = handler),
+    // The other scenarios stand for a version of Pi that does not know it yet.
+    ...(scenario === "named" && { getSessionName: () => sessionName }),
+  });
+}
+start();
 
 const ctx = {
   mode: "tui",
@@ -63,6 +66,8 @@ switch (scenario) {
     emit("session_start");
     turn("Nested", "Reply");
     emit("session_shutdown", { reason: "quit" });
+    // Another Pi, which has inherited the environment.
+    start();
     ctx.mode = "tui";
     emit("session_start");
     turn("Own terminal", "Reply");

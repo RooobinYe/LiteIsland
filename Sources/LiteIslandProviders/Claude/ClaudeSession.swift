@@ -122,5 +122,3 @@ struct ClaudeSession: AgentSession {
         return "\(family)-\(major)" + (minor.map { ".\($0)" } ?? "")
     }
 }
-
-private func measured() -> Int { 1 }
