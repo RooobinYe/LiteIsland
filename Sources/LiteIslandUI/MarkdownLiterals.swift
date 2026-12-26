@@ -17,7 +17,8 @@ extension AttributedString {
 /// Finds the marks that cannot be meant as markup, by rules that are stricter than CommonMark's:
 ///
 /// - `*`, `**`, and `~~` only count in pairs around whole words, or around Chinese, which has no
-///   spaces between them. Neither arithmetic nor a glob pattern forms such a pair.
+///   spaces between them. Arithmetic does not form such a pair, nor do most glob patterns.
+/// - `**/build/**` would be such a pair, but is a glob pattern. `**/compact**` is a bold command.
 /// - A single `~` never strikes text through. It is a range, an estimate, or the home folder.
 /// - `__name__` is a Python name.
 enum MarkdownLiterals {
@@ -67,11 +68,12 @@ enum MarkdownLiterals {
                 if end - index >= 3 { dropOpeners() } else { end = endOfCode(in: text, from: end, ticks: end - index) ?? end }
             case "_":
                 end = endOfRun(in: text, at: index)
+                guard end - index == 2 else { break }
                 let name = text[end...].prefix { $0 == "_" || $0.isWordCharacter }
-                if end - index == 2, name.count > 2, name.suffix(2) == ["_", "_"] {
+                if name.count > 2, name.suffix(2) == ["_", "_"] {
                     literals += [index..<end, name.endIndex - 2..<name.endIndex]
-                    end = name.endIndex
                 }
+                end = name.endIndex
             case "~" where endOfRun(in: text, at: index) == end:
                 literals.append(index..<end)
             case "*", "~":
@@ -84,6 +86,13 @@ enum MarkdownLiterals {
                 let after = end < text.count ? text[end] : " "
                 // A bullet, a divider, or a lone operator.
                 if before.isWhitespace, after.isWhitespace { break }
+                if mark == "*", end - index == 2, before == "/",
+                   let match = openers.lastIndex(where: { $0.mark == mark && $0.range.count == 2 }),
+                   text[openers[match].range.upperBound] == "/" {
+                    dropOpeners(from: match)
+                    literals.append(index..<end)
+                    break
+                }
 
                 var remaining = end - index
                 // `**S**cope` stresses the start of a word, unlike the marks in `2**10`.

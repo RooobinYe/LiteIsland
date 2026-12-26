@@ -18,6 +18,8 @@ struct MarkdownLiteralsTests {
         "f(**kw) and 2*", "int *a, *b", "char*, int*", "/*comment*/", "count(*) and count(*)", "SELECT *, COUNT(*)",
         // Glob patterns
         "src/*.swift, test/*.ts", "*.swift in src/*", "src/**/*.swift, test/**/*.ts", "**/*.ts, **/*.js",
+        "exclude **/node_modules/** and **/build/**, not src/**", "**/src/**/tests/*.swift", "**/*.ts and src/**",
+        "[\"**/a/**\",\"**/b/**\"]", "排除**/dist/**目录和 **/build/** 目录",
         "com.apple.*, com.google.*", "[\"*.ts\", \"*.js\"]", "用“*”匹配，“*”代表任意字符",
         // Names
         "fix __init__.py and __main__.py", "if __name__ == \"__main__\":", "override __init_subclass__ too",
@@ -42,6 +44,8 @@ struct MarkdownLiteralsTests {
         ("**Name**(optional), **命令**`ls`，`x`**必须**改", "Name(optional), 命令ls，x必须改", ["Name", "命令", "ls", "x", "必须"]),
         ("**S**cope and **T**ime", "Scope and Time", ["S", "T"]),
         ("**.env** and **src/**", ".env and src/", [".env", "src/"]),
+        ("run **/compact** or **/clear**", "run /compact or /clear", ["/compact", "/clear"]),
+        ("**skip **/build/** here**", "skip **/build/** here", ["skip **/build/** here"]),
         ("**bold *both***, ***both* bold**", "bold both, both bold", ["bold ", "both", "both", " bold"]),
         ("__bold words__ and _emphasis_", "bold words and emphasis", ["bold words", "emphasis"]),
         // Next to literal marks
@@ -115,10 +119,10 @@ struct MarkdownLiteralsTests {
         #expect(rows.map { $0.map { String($0.characters) } } == [["a", "b"], ["c", "d"]])
     }
 
-    @Test("stays fast on nothing but marks", .timeLimit(.minutes(1)), arguments: ["a*", "*.", "`a``b", " **a", "***a *b", "__a", "\\", "~"])
+    @Test("stays fast on nothing but marks", .timeLimit(.minutes(1)), arguments: ["a*", "*.", "`a``b", " **a", "***a *b", "__a", "a_", "\\", "~"])
     func pathological(pattern: String) {
         let text = String(repeating: pattern, count: 4_000 / pattern.count)
         let duration = ContinuousClock().measure { _ = MarkdownLiterals.hide(in: text) }
-        #expect(duration < .milliseconds(500))
+        #expect(duration < .milliseconds(100))
     }
 }
