@@ -1,56 +1,35 @@
 name: Experiment
 on: pull_request
 jobs:
-  seed:
-    runs-on: xcode-27
-    timeout-minutes: 8
-    steps:
-      - uses: actions/checkout@v7
-      - run: |
-          (swift build --target LiteIslandCore --disable-index-store; swift test --skip-build --filter '^None\.') > /dev/null 2>&1 || true
-          DB="$(getconf DARWIN_USER_TEMP_DIR)xcrun_db"; ls -la "$DB"; mkdir -p db; cp "$DB" db/
-      - uses: actions/cache/save@v6
-        with:
-          path: db
-          key: xcrun-${{ github.sha }}
   probe:
-    needs: seed
     runs-on: xcode-27
     timeout-minutes: 8
     strategy:
       fail-fast: false
       matrix:
-        edit: [small, core]
-        warm: [cold, warm]
+        warm: [lookups, lookups-and-build]
+        round: [1, 2]
     steps:
-      - run: |
-          date +"### start %T"
-          if [ ${{ matrix.warm }} = warm ]; then
-            mkdir "$RUNNER_TEMP/warm" && cd "$RUNNER_TEMP/warm"
-            nohup sh -c 'swift package init --name Warm && swift test --disable-index-store' > ../warm.log 2>&1 &
-            echo $! > "$RUNNER_TEMP/warm.pid"
-          fi
+      - run: date +"### start %T"
       - uses: actions/checkout@v7
       - run: |
-          case ${{ matrix.edit }} in
-            core) printf '\nextension SessionCard {\n    public var measured: Int { title.count }\n}\n' >> Sources/LiteIslandCore/SessionCard.swift ;;
-            small) printf '\nprivate func measured() -> Int { 1 }\n' >> Sources/LiteIslandProviders/Claude/ClaudeSession.swift ;;
-          esac
+          cp scripts/warm_up_xcode.sh "$RUNNER_TEMP/"
+          nohup sh -c '"$RUNNER_TEMP/warm_up_xcode.sh"; date +"### lookups done %T"' > "$RUNNER_TEMP/look.log" 2>&1 &
+          if [ ${{ matrix.warm }} = lookups-and-build ]; then
+            mkdir "$RUNNER_TEMP/warm" && cd "$RUNNER_TEMP/warm"
+            nohup sh -c 'swift package init --name Warm && swift test --disable-index-store; date +"### build done %T"' > ../warm.log 2>&1 &
+          fi
+      - run: |
+          printf '\nprivate func measured() -> Int { 1 }\n' >> Sources/LiteIslandProviders/Claude/ClaudeSession.swift
           git add -A; python3 scripts/stamp_sources.py
       - uses: actions/cache/restore@v6
         with:
           path: .build
           key: build-27A9275-none
           restore-keys: build-27A9275-
-      - uses: actions/cache/restore@v6
-        with:
-          path: db
-          key: xcrun-${{ github.sha }}
       - run: |
-          DB="$(getconf DARWIN_USER_TEMP_DIR)xcrun_db"; ls -la "$DB" || true
-          cp db/xcrun_db "$DB"
-          if [ -f "$RUNNER_TEMP/warm.pid" ]; then pkill -P "$(cat "$RUNNER_TEMP/warm.pid")" || true; fi
           (while :; do ps -Awwo command | grep -E '^[^ ]*xcodebuild ' | sed 's/^/### xcodebuild:/'; sleep 0.3; done) > "$RUNNER_TEMP/xc.log" & XC=$!
           ./scripts/verify.sh --disable-index-store | while IFS= read -r line; do case $line in "==>"*|Build*|*"Test run with"*) date +"### %T $line";; esac; done
           date +"### end %T"; kill $XC
-          sort "$RUNNER_TEMP/xc.log" | uniq -c | sed 's/^/### /'
+          grep -h "### .* done" "$RUNNER_TEMP"/*.log
+          sort "$RUNNER_TEMP/xc.log" | uniq -c | sed -E 's#/Applications/Xcode_27.1.app/Contents/Developer##g; s/^/### /'
