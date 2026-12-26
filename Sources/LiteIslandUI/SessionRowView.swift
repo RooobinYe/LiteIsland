@@ -122,10 +122,8 @@ struct SessionRowContent: View {
                 Text(card.phase.label)
                     .fontWeight(isNews ? .semibold : nil)
                     .foregroundStyle(card.phase.accentColor ?? (isNews ? .white : .secondary))
-                if let age = card.age(at: context.date) {
-                    Text("· \(age)")
-                        .foregroundStyle(Color.secondary)
-                }
+                Text("· \(card.age(at: context.date))")
+                    .foregroundStyle(Color.secondary)
             }
         }
         .fixedSize()
@@ -133,12 +131,12 @@ struct SessionRowContent: View {
 }
 
 extension SessionCard {
-    /// The time since the latest change of phase or prompt, in its largest unit. Nil within the first minute.
-    func age(at date: Date) -> String? {
+    /// The time since the latest change of phase or prompt, in its largest unit, or "just" within the first minute.
+    func age(at date: Date) -> String {
         // A timer may fire slightly early.
         let minutes = Int((date.timeIntervalSince(updatedAt) + 1) / 60)
         return switch minutes {
-        case ..<1: nil
+        case ..<1: "just"
         case ..<60: "\(minutes)m"
         case ..<(24 * 60): "\(minutes / 60)h"
         default: "\(minutes / (24 * 60))d"
