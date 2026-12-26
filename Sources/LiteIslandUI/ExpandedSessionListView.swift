@@ -11,10 +11,29 @@ enum IslandMetrics {
     static let textSize: CGFloat = 13
 }
 
+/// Keeps the rows of an open list in place, so that none moves away from under the pointer.
+///
+/// Sessions that have ended drop out, and new ones join at the end.
+struct RowOrder {
+    private var ids: [SessionCard.ID] = []
+
+    mutating func update(with cards: [SessionCard]) {
+        ids = apply(to: cards).map(\.id)
+    }
+
+    func apply(to cards: [SessionCard]) -> [SessionCard] {
+        let known = Dictionary(cards.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        return ids.compactMap { known[$0] } + cards.filter { !ids.contains($0.id) }
+    }
+}
+
 /// Flat inset list of all sessions. Unbounded in height: scrolling is up to the container.
+///
+/// Takes over the current order when it appears, and keeps it for as long as it is open.
 public struct ExpandedSessionListView: View {
     private let viewModel: IslandViewModel
     private let onSelect: (SessionCard) -> Void
+    @State private var order = RowOrder()
 
     public init(viewModel: IslandViewModel, onSelect: @escaping (SessionCard) -> Void) {
         self.viewModel = viewModel
@@ -23,11 +42,12 @@ public struct ExpandedSessionListView: View {
 
     public var body: some View {
         VStack(spacing: 2) {
-            ForEach(viewModel.cards) { card in
+            ForEach(order.apply(to: viewModel.cards)) { card in
                 SessionRowView(card: card) { onSelect(card) }
             }
         }
         .padding([.horizontal, .bottom], IslandMetrics.listInset)
+        .onChange(of: viewModel.cards.map(\.id), initial: true) { order.update(with: viewModel.cards) }
     }
 }
 

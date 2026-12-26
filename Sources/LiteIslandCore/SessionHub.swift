@@ -17,13 +17,14 @@ public actor SessionHub {
         }
     }
 
-    /// Active sessions sort ahead of resting ones; within each group, most recently updated first.
+    /// Sessions that wait for the user come first, then the others that are active, then the resting
+    /// ones. Within each group, the most recently updated comes first.
     public func currentCards() -> [SessionCard] {
         cardsByAgent.values
             .flatMap { $0 }
             .sorted { lhs, rhs in
-                if lhs.phase.isActive != rhs.phase.isActive {
-                    return lhs.phase.isActive
+                if lhs.phase.rank != rhs.phase.rank {
+                    return lhs.phase.rank < rhs.phase.rank
                 }
                 if lhs.updatedAt != rhs.updatedAt {
                     return lhs.updatedAt > rhs.updatedAt
@@ -48,4 +49,8 @@ public actor SessionHub {
     private func removeContinuation(id: UUID) {
         continuations.removeValue(forKey: id)
     }
+}
+
+private extension SessionPhase {
+    var rank: Int { self == .waiting ? 0 : isActive ? 1 : 2 }
 }

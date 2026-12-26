@@ -4,7 +4,7 @@ import Testing
 
 @Suite("SessionHub")
 struct SessionHubTests {
-    @Test("merges multiple providers and ranks active sessions before resting ones")
+    @Test("merges multiple providers and ranks waiting sessions first, then thinking, then resting ones")
     func mergesAndSortsSnapshots() async {
         let hub = SessionHub()
         let newer = Date()
@@ -30,15 +30,30 @@ struct SessionHubTests {
             agent: .codex,
             title: "API",
             phase: .waiting,
+            updatedAt: older.addingTimeInterval(-1_000)
+        )
+        let failedPi = SessionCard(
+            id: "pi-1",
+            agent: .pi,
+            title: "Scripts",
+            phase: .error,
+            updatedAt: older
+        )
+        let thinkingCodex = SessionCard(
+            id: "codex-2",
+            agent: .codex,
+            title: "Core",
+            phase: .thinking,
             updatedAt: newer
         )
 
         await hub.update(agent: .claude, cards: [restingClaude])
         await hub.update(agent: .antigravity, cards: [thinkingAntigravity])
-        await hub.update(agent: .codex, cards: [waitingCodex])
+        await hub.update(agent: .codex, cards: [thinkingCodex, waitingCodex])
+        await hub.update(agent: .pi, cards: [failedPi])
 
         let cards = await hub.currentCards()
-        #expect(cards.map(\.id) == ["codex-1", "agy-1", "claude-1"])
+        #expect(cards.map(\.id) == ["codex-1", "codex-2", "agy-1", "claude-1", "pi-1"])
     }
 
     @Test("replaces only the updated provider slice without touching others")

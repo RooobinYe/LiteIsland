@@ -80,14 +80,9 @@ struct VisualSnapshotTests {
     /// The real panel, including its measuring and scrolling, without showing its window.
     @Test("panel", arguments: Scene.allCases)
     func panel(scene: Scene) async throws {
-        let viewModel = IslandViewModel(cards: scene.cards + (scene == .longMarkdown ? PreviewFixtures.mixed : []))
-        let panel = NotchPanel(
-            display: Self.notched,
-            pointerLocation: { CGPoint(x: 756, y: 982) },
-            collapsedContent: { CollapsedNotchView(viewModel: viewModel) },
-            expandedContent: { ExpandedSessionListView(viewModel: viewModel, onSelect: { _ in }) },
-            noticeContent: { FinishedSessionView(viewModel: viewModel, onSelect: { _ in }) }
-        )
+        let cards = scene.cards + (scene == .longMarkdown ? PreviewFixtures.mixed : [])
+        let viewModel = IslandViewModel(cards: await sorted(cards))
+        let panel = panel(showing: viewModel)
         defer { panel.close() }
         // Lets the island measure its content and finish animating.
         try await Task.sleep(for: .seconds(1))
@@ -98,6 +93,32 @@ struct VisualSnapshotTests {
         panel.collapse()
         try await Task.sleep(for: .seconds(1))
         try save(panel.renderContent(), as: "panel-\(scene)-closed")
+    }
+
+    /// While the list is open, "dotfiles" starts to wait and "website" ends. Only once the list
+    /// opens again does the waiting session come first.
+    @Test("rows stay in place while the list is open")
+    func reordered() async throws {
+        let (snapshots, continuation) = AsyncStream.makeStream(of: [SessionCard].self)
+        let viewModel = IslandViewModel(cards: PreviewFixtures.mixed)
+        let following = Task { await viewModel.follow(snapshots) }
+        let panel = panel(showing: viewModel)
+        defer {
+            following.cancel()
+            panel.close()
+        }
+        panel.expand()
+        try await Task.sleep(for: .seconds(1))
+        var dotfiles = PreviewFixtures.mixed[3]
+        dotfiles.phase = .waiting
+        continuation.yield([dotfiles] + PreviewFixtures.mixed[0...1])
+        try await Task.sleep(for: .seconds(1))
+        try save(panel.renderContent(), as: "panel-reordered-1-still-open")
+        panel.collapse()
+        try await Task.sleep(for: .seconds(1))
+        panel.expand()
+        try await Task.sleep(for: .seconds(1))
+        try save(panel.renderContent(), as: "panel-reordered-2-opened-again")
     }
 
     @Test("setup")
@@ -155,6 +176,25 @@ struct VisualSnapshotTests {
     }
 
     // MARK: - Rendering
+
+    /// In the order that the app shows them in.
+    private func sorted(_ cards: [SessionCard]) async -> [SessionCard] {
+        let hub = SessionHub()
+        for (agent, cards) in Dictionary(grouping: cards, by: \.agent) { await hub.update(agent: agent, cards: cards) }
+        return await hub.currentCards()
+    }
+
+    private func panel(
+        showing viewModel: IslandViewModel
+    ) -> NotchPanel<CollapsedNotchView, ExpandedSessionListView, FinishedSessionView> {
+        NotchPanel(
+            display: Self.notched,
+            pointerLocation: { CGPoint(x: 756, y: 982) },
+            collapsedContent: { CollapsedNotchView(viewModel: viewModel) },
+            expandedContent: { ExpandedSessionListView(viewModel: viewModel, onSelect: { _ in }) },
+            noticeContent: { FinishedSessionView(viewModel: viewModel, onSelect: { _ in }) }
+        )
+    }
 
     private func collapsedIsland(_ cards: [SessionCard], on display: DisplayGeometry) -> some View {
         let content = CollapsedNotchView(viewModel: IslandViewModel(cards: cards))

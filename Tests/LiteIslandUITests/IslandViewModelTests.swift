@@ -6,13 +6,38 @@ import Testing
 @MainActor
 @Suite("IslandViewModel")
 struct IslandViewModelTests {
-    @Test("counts only active sessions")
+    @Test("counts only active sessions, and those of them that wait")
     func activity() {
         let mixed = IslandViewModel(cards: PreviewFixtures.mixed)
         #expect(mixed.activeCount == 2)
+        #expect(mixed.waitingCount == 1)
+        #expect(IslandViewModel(cards: PreviewFixtures.thinking).waitingCount == 0)
 
         let resting = IslandViewModel(cards: PreviewFixtures.error + PreviewFixtures.longMarkdown)
         #expect(resting.activeCount == 0)
+    }
+
+    @Test("an open list keeps its rows in place, drops ended sessions, and adds new ones at the end")
+    func rowOrder() {
+        func cards(_ ids: String...) -> [SessionCard] {
+            ids.map { SessionCard(id: $0, agent: AgentKind.allCases[0], title: $0, phase: .thinking) }
+        }
+        var order = RowOrder()
+        func rows(_ cards: [SessionCard]) -> String {
+            let shown = order.apply(to: cards)
+            order.update(with: cards)
+            // What is drawn right after a change is what stays.
+            #expect(order.apply(to: cards) == shown)
+            return shown.map(\.id).joined()
+        }
+        #expect(rows(cards("a", "b", "c")) == "abc")
+        #expect(rows(cards("c", "b", "a")) == "abc")
+        #expect(rows(cards("d", "c", "a")) == "acd")
+        #expect(rows(cards("e", "d", "c", "a")) == "acde")
+        // Came back after it had ended.
+        #expect(rows(cards("b", "e", "d", "c", "a")) == "acdeb")
+        #expect(rows([]) == "")
+        #expect(rows(cards("c", "a")) == "ca")
     }
 
     @Test("shows the test card without touching real sessions")

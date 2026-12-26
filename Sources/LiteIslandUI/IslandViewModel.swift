@@ -19,6 +19,9 @@ public final class IslandViewModel {
 
     public var activeCount: Int { cards.count(where: \.phase.isActive) }
 
+    /// The active sessions that go on only once the user has answered.
+    public var waitingCount: Int { cards.count { $0.phase == .waiting } }
+
     /// False as soon as the session of the notice goes on or ends.
     public var isNoticeCurrent: Bool {
         latestNotice != nil
