@@ -1,0 +1,51 @@
+name: Experiment
+on: pull_request
+jobs:
+  probe:
+    runs-on: xcode-27
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [pieces, native, localcache]
+    steps:
+      - uses: actions/checkout@v7
+      - run: python3 scripts/stamp_sources.py
+      - uses: actions/cache/restore@v6
+        with:
+          path: .build
+          key: build-27A9275-none
+          restore-keys: build-27A9275-
+      - if: matrix.variant == 'pieces'
+        run: |
+          sysctl -n hw.ncpu hw.memsize machdep.cpu.brand_string
+          t() { echo "### $*"; /usr/bin/time -p "$@" 2>&1 | tail -4; }
+          t xcrun --find swift
+          t swiftc --version
+          t swift package --version
+          t swift package describe --type json
+          t swift package describe --type json
+          t swift build --build-tests --disable-index-store
+          t swift build --build-tests --disable-index-store
+          t swift test --skip-build --filter '^LiteIslandCoreTests\.'
+          t swift test --skip-build --filter '^LiteIslandCoreTests\.'
+      - if: matrix.variant == 'native'
+        run: |
+          t() { echo "### $*"; /usr/bin/time -p "$@" 2>&1 | tail -4; }
+          rm -rf .build
+          t swift build --build-system native --build-tests --disable-index-store
+          sudo purge
+          t swift build --build-system native --build-tests --disable-index-store
+          t swift test --build-system native --skip-build --filter '^LiteIslandCoreTests\.'
+      - if: matrix.variant == 'localcache'
+        run: |
+          t() { echo "### $*"; /usr/bin/time -p "$@" 2>&1 | tail -4; }
+          t swift build --build-tests --disable-index-store --manifest-cache local
+          sudo purge
+          t swift build --build-tests --disable-index-store --manifest-cache local
+          sudo purge
+          t env -i HOME="$HOME" PATH="$PATH" swift build --build-tests --disable-index-store --manifest-cache local
+          sudo purge
+          t env -i HOME="$HOME" PATH="$PATH" swift build --build-tests --disable-index-store --manifest-cache local
+          sudo purge
+          t env -i HOME="$HOME" PATH="$PATH" swift build --build-tests --disable-index-store --manifest-cache local --disable-sandbox
