@@ -32,7 +32,8 @@ jobs:
           restore-keys: build-${{ steps.xcode.outputs.build }}-
       # The index is only useful to editors.
       - run: ./scripts/verify.sh --disable-index-store
-      - uses: actions/cache/save@v6
+      - if: github.event_name == 'push'
+        uses: actions/cache/save@v6
         with:
           path: .build
           key: build-${{ steps.xcode.outputs.build }}-${{ github.sha }}
