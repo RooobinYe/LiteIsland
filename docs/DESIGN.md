@@ -41,7 +41,7 @@ LiteIsland follows **macOS 26+ Human Interface Guidelines (HIG)** with zero cust
   * The agent's logo stands in a column of its own, in its official color, so that all text shares one left edge.
   * Header line: project name + model label (muted) + phase, as plain text.
   * Body: the user's prompt on a single line (muted) behind an orange `>`, as on a command line, then at most **2 lines** of the reply as running text, without headings, code blocks, and tables. The sign tells the two apart even on a muted card.
-  * Prompt and reply render **inline Markdown**: code is monospaced and orange, bold is bold, struck text recedes. Emphasis is slanted, but Chinese has no italics and gets a medium weight instead. Headings are bold, never larger.
+  * Prompt and reply render **inline Markdown**: code is monospaced and orange, bold is bold, struck text recedes. Emphasis is slanted, but Chinese has no italics and gets a medium weight instead. Headings are bold, never larger. Marks that are part of the text stay, as in `2*3*4`, `5~10`, `src/*.swift`, or `__init__.py`.
   * **One text size (13 pt)** for everything, including the counts beside the notch. Weight and brightness set the parts apart. Color appears in few places only: the logo, the `>`, code, and the phase of sessions that need the user, which is yellow for waiting and red for an error, so that neither resembles the orange of the others.
   * Resting rows render in `.secondary` hierarchy and brighten smoothly to white on hover.
 
