@@ -52,11 +52,5 @@ public actor SessionHub {
 }
 
 private extension SessionPhase {
-    var rank: Int {
-        switch self {
-        case .waiting: 0
-        case .thinking: 1
-        case .done, .error: 2
-        }
-    }
+    var rank: Int { self == .waiting ? 0 : isActive ? 1 : 2 }
 }
