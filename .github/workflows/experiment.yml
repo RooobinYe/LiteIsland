@@ -1,39 +1,56 @@
 name: Experiment
 on: pull_request
 jobs:
+  seed:
+    runs-on: xcode-27
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          (swift build --target LiteIslandCore --disable-index-store; swift test --skip-build --filter '^None\.') > /dev/null 2>&1 || true
+          DB="$(getconf DARWIN_USER_TEMP_DIR)xcrun_db"; ls -la "$DB"; mkdir -p db; cp "$DB" db/
+      - uses: actions/cache/save@v6
+        with:
+          path: db
+          key: xcrun-${{ github.sha }}
   probe:
+    needs: seed
     runs-on: xcode-27
     timeout-minutes: 8
     strategy:
       fail-fast: false
       matrix:
-        variant: [trace, kill-1, kill-2, lean]
+        edit: [small, core]
+        warm: [cold, warm]
     steps:
       - run: |
           date +"### start %T"
-          mkdir "$RUNNER_TEMP/warm" && cd "$RUNNER_TEMP/warm"
-          case ${{ matrix.variant }} in
-            kill*) nohup sh -c 'swift package init --name Warm && swift test --disable-index-store; date +"### warm done %T"' > ../warm.log 2>&1 & echo $! > ../warm.pid ;;
-            lean) nohup sh -c 'swift package init --name Warm && swift package describe; date +"### warm done %T"' > ../warm.log 2>&1 & ;;
-          esac
+          if [ ${{ matrix.warm }} = warm ]; then
+            mkdir "$RUNNER_TEMP/warm" && cd "$RUNNER_TEMP/warm"
+            nohup sh -c 'swift package init --name Warm && swift test --disable-index-store' > ../warm.log 2>&1 &
+            echo $! > "$RUNNER_TEMP/warm.pid"
+          fi
       - uses: actions/checkout@v7
-      - run: python3 scripts/stamp_sources.py
+      - run: |
+          case ${{ matrix.edit }} in
+            core) printf '\nextension SessionCard {\n    public var measured: Int { title.count }\n}\n' >> Sources/LiteIslandCore/SessionCard.swift ;;
+            small) printf '\nprivate func measured() -> Int { 1 }\n' >> Sources/LiteIslandProviders/Claude/ClaudeSession.swift ;;
+          esac
+          git add -A; python3 scripts/stamp_sources.py
       - uses: actions/cache/restore@v6
         with:
           path: .build
           key: build-27A9275-none
           restore-keys: build-27A9275-
-      - if: matrix.variant == 'trace'
-        run: |
-          (while :; do date +"### top %T"; ps -Aro pcpu,state,etime,comm | head -7 | sed 's/^/### /'; sleep 1; done) > "$RUNNER_TEMP/top.log" 2>&1 &
-          TOP=$!
-          swift build --build-tests --disable-index-store -v 2>&1 | while IFS= read -r l; do echo "### $(date +%T) ${l:0:150}"; done | awk '{k=$2} k!=last || ++n<4 {print} k!=last {n=0; last=k}' | head -120
-          kill $TOP
-          head -260 "$RUNNER_TEMP/top.log"
-          log show --last 90s --style compact --predicate 'process == "syspolicyd" OR process == "XprotectService"' | cut -c1-200 | awk '{print "### log", $0}' | grep -vi "header" | head -60
-      - if: matrix.variant != 'trace'
-        run: |
-          case ${{ matrix.variant }} in kill*) pkill -P "$(cat "$RUNNER_TEMP/warm.pid")" && echo "### killed" || echo "### nothing to kill";; esac
+      - uses: actions/cache/restore@v6
+        with:
+          path: db
+          key: xcrun-${{ github.sha }}
+      - run: |
+          DB="$(getconf DARWIN_USER_TEMP_DIR)xcrun_db"; ls -la "$DB" || true
+          cp db/xcrun_db "$DB"
+          if [ -f "$RUNNER_TEMP/warm.pid" ]; then pkill -P "$(cat "$RUNNER_TEMP/warm.pid")" || true; fi
+          (while :; do ps -Awwo command | grep -E '^[^ ]*xcodebuild ' | sed 's/^/### xcodebuild:/'; sleep 0.3; done) > "$RUNNER_TEMP/xc.log" & XC=$!
           ./scripts/verify.sh --disable-index-store | while IFS= read -r line; do case $line in "==>"*|Build*|*"Test run with"*) date +"### %T $line";; esac; done
-          date +"### end %T"
-          grep -h "###" "$RUNNER_TEMP"/*.log || true
+          date +"### end %T"; kill $XC
+          sort "$RUNNER_TEMP/xc.log" | uniq -c | sed 's/^/### /'
