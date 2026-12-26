@@ -10,6 +10,9 @@ public enum SetupPermission: CaseIterable, Sendable {
     case automation
     /// Accessibility, under whichever name the running system uses.
     case systemControl
+
+    /// Setup counts as complete without it.
+    public var isOptional: Bool { self == .systemControl }
 }
 
 public enum PermissionState: Hashable, Sendable {
@@ -78,8 +81,9 @@ public final class SetupModel {
         return wasInProgress
     }
 
-    public var isFullyPermitted: Bool {
-        SetupPermission.allCases.allSatisfy { state(of: $0) == .granted }
+    /// Whether everything but the optional permissions is granted.
+    public var hasRequiredPermissions: Bool {
+        SetupPermission.allCases.allSatisfy { $0.isOptional || state(of: $0) == .granted }
     }
 }
 

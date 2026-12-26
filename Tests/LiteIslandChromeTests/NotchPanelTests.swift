@@ -87,29 +87,9 @@ struct NotchPanelTests {
         display.frame = CGRect(x: 0, y: 0, width: 1800, height: 1169)
         display.notch = 807.5...992.5
         panel.move(to: display)
-        #expect(panel.frame == NotchLayout.panelFrame(on: display, anchorX: 900))
+        #expect(panel.frame == NotchLayout.panelFrame(on: display))
         // The pointer is no longer over it.
         #expect(!panel.state.isExpanded)
-    }
-
-    @Test("keeps an open island in place when menu bar icons change")
-    func iconsChange() async throws {
-        let display = DisplayGeometry(frame: CGRect(x: 0, y: 0, width: 1920, height: 1080), barHeight: 24)
-        let panel = NotchPanel(
-            display: display,
-            pointerLocation: { CGPoint(x: 960, y: 1080) },
-            collapsedContent: { EmptyView() },
-            expandedContent: { EmptyView() }, noticeContent: { EmptyView() }
-        )
-        defer { panel.close() }
-        panel.expand()
-        let frame = panel.frame
-        panel.state.icons = [900...1000]
-        try await Task.sleep(for: .milliseconds(300))
-        #expect(panel.frame == frame)
-        panel.collapse()
-        try await Task.sleep(for: .milliseconds(300))
-        #expect(panel.frame != frame)
     }
 
     @Test("keeps the list centered when the system always shows scroll bars")
@@ -176,32 +156,6 @@ struct NotchPanelTests {
         panel.dismissNotice()
         try await Task.sleep(for: .milliseconds(400))
         #expect(panel.state.mode == .expanded)
-    }
-
-    @Test("only one display shows a notice, and none does while the user looks at an island")
-    func severalDisplays() {
-        var pointer = CGPoint(x: 100, y: 100)
-        let first = panel { pointer }
-        let second = NotchPanel(
-            display: DisplayGeometry(frame: CGRect(x: 1512, y: 0, width: 1920, height: 1080), barHeight: 24),
-            pointerLocation: { pointer },
-            collapsedContent: { EmptyView() }, expandedContent: { EmptyView() }, noticeContent: { Color.clear }
-        )
-        defer { [first, second].forEach { $0.close() } }
-        var shown = 0
-        func show() {
-            NotchPanelController.showNotice(for: .seconds(5), on: [first, second], pointer: pointer) { shown += 1 }
-        }
-        show()
-        #expect(first.state.mode == .notice && second.state.mode == .collapsed)
-        pointer = CGPoint(x: 2000, y: 100)
-        show()
-        #expect(first.state.mode == .collapsed && second.state.mode == .notice)
-        #expect(shown == 2)
-
-        first.expand()
-        show()
-        #expect(first.state.mode == .expanded && shown == 2)
     }
 
     @Test("stays open while the pointer moves around inside")

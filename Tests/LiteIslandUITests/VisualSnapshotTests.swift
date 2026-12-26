@@ -20,9 +20,6 @@ struct VisualSnapshotTests {
     private static let notched = DisplayGeometry(
         frame: CGRect(x: 0, y: 0, width: 1512, height: 982), barHeight: 32, notch: 663.5...848.5
     )
-    private static let plain = DisplayGeometry(
-        frame: CGRect(x: 0, y: 0, width: 1920, height: 1080), barHeight: 24, notch: nil
-    )
 
     enum Scene: CaseIterable {
         case idle, thinking, mixed, longMarkdown, headers, error
@@ -41,9 +38,7 @@ struct VisualSnapshotTests {
 
     @Test("collapsed", arguments: Scene.allCases)
     func collapsed(scene: Scene) throws {
-        for (name, display) in [("notch", Self.notched), ("plain", Self.plain)] {
-            try save(collapsedIsland(scene.cards, on: display), as: "collapsed-\(name)-\(scene)")
-        }
+        try save(collapsedIsland(scene.cards), as: "collapsed-\(scene)")
     }
 
     @Test("expanded", arguments: Scene.allCases)
@@ -207,9 +202,9 @@ struct VisualSnapshotTests {
         )
     }
 
-    private func collapsedIsland(_ cards: [SessionCard], on display: DisplayGeometry) -> some View {
+    private func collapsedIsland(_ cards: [SessionCard]) -> some View {
         let content = CollapsedNotchView(viewModel: IslandViewModel(cards: cards))
-        let state = NotchState(display: display)
+        let state = NotchState(display: Self.notched)
         // The view is drawn before it could report any measurements.
         state.collapsedWidth = NSHostingController(rootView: content).view.fittingSize.width
         return NotchShellView(
@@ -219,17 +214,15 @@ struct VisualSnapshotTests {
         .frame(width: 400, height: 48)
         .overlay(alignment: .top) {
             // Marks where the hardware hides the island.
-            if let notch = display.notch {
-                NotchShape(leadingShoulder: 0, trailingShoulder: 0, cornerRadius: 10)
-                    .stroke(.red, lineWidth: 0.5)
-                    .frame(width: notch.upperBound - notch.lowerBound, height: display.barHeight)
-            }
+            NotchShape(leadingShoulder: 0, trailingShoulder: 0, cornerRadius: 10)
+                .stroke(.red, lineWidth: 0.5)
+                .frame(width: 185, height: Self.notched.barHeight)
         }
     }
 
     /// Composed from the shell's parts to show the whole list without scrolling.
     private func expandedIsland(_ viewModel: IslandViewModel, content: some View) -> some View {
-        let layout = NotchLayout.expanded(on: Self.notched, anchorX: 756, contentHeight: 0)
+        let layout = NotchLayout.expanded(on: Self.notched, contentHeight: 0)
         return VStack(spacing: 0) {
             HStack { CollapsedNotchView(viewModel: viewModel) }
                 .padding(.leading, layout.barPadding)

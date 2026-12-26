@@ -52,7 +52,7 @@ public struct SetupView: View {
         case .permissions:
             SetupPage(
                 title: "LiteIsland works with macOS",
-                subtitle: "Allow both in System Settings to jump to the exact tab or window.",
+                subtitle: "Allow Automation in System Settings to jump to the exact terminal tab.",
                 footnote: "LiteIsland never asks for Screen Recording. Without these permissions, "
                     + "a click still brings the right app to the front."
             ) {
@@ -117,7 +117,7 @@ public struct SetupView: View {
     private var continueLabel: String {
         switch model.step {
         case .welcome: "Get Started"
-        case .permissions: model.isFullyPermitted ? "Continue" : "Skip for Now"
+        case .permissions: model.hasRequiredPermissions ? "Continue" : "Skip for Now"
         case .agents: "Done"
         }
     }
@@ -160,6 +160,8 @@ private struct SetupPage<Header: View, Content: View>: View {
 /// Raised row with an icon, a name, one line of detail, and a control.
 struct SetupCard<Icon: View, Trailing: View>: View {
     let title: String
+    /// Muted remark beside the title.
+    var note: String?
     let detail: String
     var height: CGFloat = 80
     @ViewBuilder let icon: Icon
@@ -169,7 +171,10 @@ struct SetupCard<Icon: View, Trailing: View>: View {
         HStack(spacing: 16) {
             icon.frame(width: 40)
             VStack(alignment: .leading, spacing: 4) {
-                Text(title).font(.system(size: 15, weight: .semibold))
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text(title).font(.system(size: 15, weight: .semibold))
+                    if let note { Text(note).font(.system(size: 12)).foregroundStyle(.secondary) }
+                }
                 Text(detail)
                     .font(.system(size: 12))
                     .foregroundStyle(.secondary)
@@ -236,7 +241,7 @@ private struct PermissionCard: View {
             }
             .buttonStyle(.plain)
         } else {
-            SetupCard(title: name, detail: detail) {
+            SetupCard(title: name, note: permission.isOptional ? "Optional" : nil, detail: detail) {
                 Image(systemName: permission == .automation ? "gearshape.2.fill" : "cursorarrow.rays")
                     .font(.system(size: 18, weight: .medium))
                     .foregroundStyle(.white)
@@ -261,7 +266,7 @@ private struct PermissionCard: View {
         if case let .blocked(reason) = state { return reason }
         return switch permission {
         case .automation: "Lets LiteIsland select the exact terminal tab."
-        case .systemControl: "Lets LiteIsland pick the right window of an app."
+        case .systemControl: "Picks an app's window. No agent needs it yet."
         }
     }
 }

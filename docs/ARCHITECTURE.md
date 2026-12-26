@@ -155,7 +155,7 @@ LiteIsland/
 │   │   ├── Codex/
 │   │   ├── Antigravity/
 │   │   └── Pi/
-│   ├── LiteIslandChrome/       # NSPanel notch shell, geometry, multi-display, top-edge push (~600 LOC)
+│   ├── LiteIslandChrome/       # NSPanel notch shell, geometry, top-edge push (~600 LOC)
 │   ├── LiteIslandUI/           # Pure SwiftUI views: Notch views, Onboarding, Preview fixtures (~800 LOC)
 │   ├── LiteIsland/             # App entry point, MenuBarExtra, setup window & System Settings guide, wiring (~500 LOC)
 │   └── LiteIslandBridge/       # Ultra-thin CLI bridge executable (~250 LOC)

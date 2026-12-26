@@ -129,6 +129,7 @@ enum PreviewFixtures {
         return [
             "1-welcome": model(.welcome),
             "2-permissions": model(.permissions),
+            "2-permissions-required": model(.permissions, [.automation: .granted]),
             "2-permissions-in-progress": model(.permissions, [.automation: .granted, .systemControl: .inProgress]),
             "2-permissions-blocked": model(.permissions, [
                 .automation: .blocked("Open Ghostty first, so that macOS can ask."),
